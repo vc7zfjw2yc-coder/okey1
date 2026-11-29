@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Okey">
+<meta name="theme-color" content="#0d3b2a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Okey</title>
+<style>
+:root{--tw:40px;--th:55px;--sw:32px;--sh:44px}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d3b2a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#f4efe2;touch-action:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(ellipse at 50% 40%,#1f7350 0%,#155a3f 45%,#0d3b2a 100%)}
+#bar{display:flex;align-items:center;gap:6px;padding:4px 10px;font-size:12px;min-height:30px}
+#bar .sp{flex:1}
+#scores{display:flex;gap:10px;opacity:.9;flex-wrap:wrap}
+#scores b{color:#ffd27a}
+.bb{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.18);color:#f4efe2;border-radius:8px;padding:5px 10px;font-size:12px;font-family:inherit}
+#table{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0;padding:0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.opp{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.2);min-width:84px;font-size:12px;border:2px solid transparent;transition:border-color .2s}
+.opp.turn{border-color:#ffc861;box-shadow:0 0 14px rgba(255,200,97,.45)}
+.opp .nm{font-weight:700}
+.opp .ct{opacity:.75;font-size:11px}
+.backs{display:flex;padding-left:3px}
+.backs i{width:7px;height:11px;background:#e9dcc0;border-radius:2px;margin-left:-3px;box-shadow:0 0 0 1px #9c8a63}
+.disc{width:calc(var(--sw) + 16px);height:calc(var(--sh) + 22px);border:2px dashed rgba(255,255,255,.22);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;gap:2px;flex:0 0 auto}
+.disc .lbl{opacity:.7;white-space:nowrap}
+.disc.can{border-color:#ffc861;border-style:solid;background:rgba(255,200,97,.14)}
+.disc.mine{border-color:rgba(127,224,168,.5)}
+.disc.mine.can{border-color:#7fe0a8;background:rgba(127,224,168,.14)}
+.disc.over{background:rgba(255,255,255,.2)}
+#center{display:flex;align-items:center;gap:14px}
+#pile{width:calc(var(--sw) + 8px);height:calc(var(--sh) + 8px);border-radius:8px;background:repeating-linear-gradient(0deg,#efe4c8 0 5px,#cdbb94 5px 6px);box-shadow:0 3px 0 #8c7a52,0 6px 10px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#5a4626;font-weight:800;font-size:14px}
+#pile.can{outline:3px solid #ffc861;outline-offset:3px}
+.gwrap{display:flex;flex-direction:column;align-items:center;font-size:10px;gap:3px}
+#msg{max-width:260px;font-size:13px;text-align:center;font-weight:500;line-height:1.3}
+.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.btn{background:#f2e6c9;color:#3a2a12;border:0;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px;box-shadow:0 2px 0 #b59e6c;font-family:inherit}
+.btn:disabled{opacity:.4}
+.btn.go{background:#ffc861}
+.btn.over{outline:3px solid #fff}
+#rack{flex:0 0 auto;margin:2px auto 6px;padding:6px 5px 8px;border-radius:12px;background:linear-gradient(#8f5a2c,#6a3d1a);box-shadow:inset 0 2px 0 rgba(255,255,255,.15),0 6px 14px rgba(0,0,0,.45);display:grid;grid-template-columns:repeat(15,calc(var(--tw) + 3px));row-gap:6px;justify-content:center}
+.slot{height:var(--th);display:flex;align-items:flex-end;justify-content:center;border-radius:6px}
+.slot.over{background:rgba(255,255,255,.18)}
+.tile{width:var(--tw);height:var(--th);border-radius:calc(var(--tw)*.14);background:linear-gradient(#fffaf0,#efe4c8);box-shadow:0 2px 0 #b9a77c,0 3px 5px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;padding-top:calc(var(--th)*.1);font-weight:800;font-size:calc(var(--tw)*.58);line-height:1;position:relative;transition:transform .12s;flex:0 0 auto}
+.tile .dot{width:calc(var(--tw)*.2);height:calc(var(--tw)*.2);border-radius:50%;margin-top:calc(var(--th)*.13);background:currentColor;opacity:.85}
+.tile.s{width:var(--sw);height:var(--sh);font-size:calc(var(--sw)*.58);padding-top:calc(var(--sh)*.1)}
+.tile.s .dot{width:calc(var(--sw)*.2);height:calc(var(--sw)*.2)}
+.tile.sel{transform:translateY(-24%)}
+.tile.new{box-shadow:0 2px 0 #b9a77c,0 0 0 2px #ffc861,0 3px 8px rgba(0,0,0,.4)}
+.tile .star{position:absolute;top:1px;right:2px;font-size:calc(var(--tw)*.26);color:#c9302c}
+.tile.fake{color:#2b7a3d;font-size:calc(var(--tw)*.62)}
+.tile.s.fake{font-size:calc(var(--sw)*.62)}
+.ghost{position:fixed;z-index:50;pointer-events:none;transform:scale(1.12);opacity:.95;margin:0}
+.shake{animation:sh .35s}
+@keyframes sh{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+#modal.on{display:flex}
+#box{background:#f6efdc;color:#2b2112;border-radius:16px;padding:16px 18px;max-width:640px;width:100%;max-height:92%;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#box h2{margin:0 0 8px;font-size:19px}
+#box p,#box li{font-size:14px;line-height:1.45;margin:4px 0}
+#box .meldrow{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+#box .meld{display:flex;gap:2px;padding:4px;border-radius:8px;background:#e4d6b3}
+#box .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#box label{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0}
+#box .credit{opacity:.6;font-size:12px;text-align:center;margin-top:12px}
+body.rot #app{inset:auto;top:0;transform-origin:0 0;transform:rotate(90deg);padding:6px max(10px,env(safe-area-inset-top)) 6px max(10px,env(safe-area-inset-bottom))}
+body.rot .ghost{transform:rotate(90deg) scale(1.12)}
+body.rot #box{touch-action:pan-x pan-y}
+#modal{position:absolute}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <div id="scores"></div>
+    <div class="sp"></div>
+    <button class="bb" id="bRules">Kurallar</button>
+    <button class="bb" id="bMenu">Menü</button>
+  </div>
+  <div id="table">
+    <div class="row">
+      <div class="disc" id="d2"></div>
+      <div class="opp" id="o2"></div>
+      <div class="disc" id="d1"></div>
+    </div>
+    <div class="row">
+      <div class="opp" id="o3"></div>
+      <div id="center">
+        <div id="pile" data-src="pile"></div>
+        <div class="gwrap"><div id="gost"></div><div>Gösterge</div></div>
+        <div id="msg"></div>
+      </div>
+      <div class="opp" id="o1"></div>
+    </div>
+    <div class="row">
+      <div class="disc" id="d3" data-src="left"></div>
+      <div class="btns">
+        <button class="btn" id="bRuns">Seri diz</button>
+        <button class="btn" id="bPairs">Çift diz</button>
+        <button class="btn" id="bThrow">At</button>
+        <button class="btn go" id="bFinish">Bitir</button>
+      </div>
+      <div class="disc mine" id="d0" data-src="zone"></div>
+    </div>
+  </div>
+  <div id="rack"></div>
+  <div id="modal"><div id="box"></div></div>
+</div>
+
+<script>
+'use strict';
+const COL = ['#d1372b', '#d39400', '#1d5fc4', '#1e1e1e'];
+const CN = ['Kırmızı', 'Sarı', 'Mavi', 'Siyah'];
+const NAMES = ['Sen', 'Zeynep', 'Mehmet', 'Ayşe'];
+const SLOTS = 30;
+const $ = id => document.getElementById(id);
+
+let CFG = { mark: true, speed: 750 };
+let scores = [0, 0, 0, 0];
+try { Object.assign(CFG, JSON.parse(localStorage.getItem('okey_cfg') || '{}')); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('okey_scores')); if (Array.isArray(s) && s.length === 4) scores = s; } catch (e) {}
+function save() { try { localStorage.setItem('okey_scores', JSON.stringify(scores)); localStorage.setItem('okey_cfg', JSON.stringify(CFG)); } catch (e) {} }
+
+let G = null;
+let aiTimer = null;
+
+/* ---------- Taşlar ---------- */
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function isWild(t) { return !t.f && t.c === G.okey.c && t.n === G.okey.n; }
+function eff(t) { if (t.f) return { c: G.okey.c, n: G.okey.n }; if (isWild(t)) return { j: true }; return { c: t.c, n: t.n }; }
+
+/* ---------- Çözücü: kaç taş pere girebiliyor ---------- */
+const memo = new Map();
+function counts(tiles) {
+  const cnt = []; for (let c = 0; c < 4; c++) cnt.push(new Array(15).fill(0));
+  let J = 0;
+  for (const t of tiles) { const e = eff(t); if (e.j) J++; else cnt[e.c][e.n]++; }
+  return { cnt, J };
+}
+function ckey(cnt, J) { let s = J + ':'; for (let c = 0; c < 4; c++) for (let n = 1; n <= 13; n++) s += cnt[c][n]; return s; }
+function first(cnt) { for (let n = 1; n <= 13; n++) for (let c = 0; c < 4; c++) if (cnt[c][n] > 0) return [c, n]; return null; }
+function applyO(cnt, o, d) { for (const [c, n] of o.take) cnt[c][n] += d; }
+function options(cnt, J, c, n) {
+  const out = [];
+  // Aynı sayı, farklı renk (3-4)
+  const others = []; for (let c2 = 0; c2 < 4; c2++) if (c2 !== c && cnt[c2][n] > 0) others.push(c2);
+  for (let m = 0; m < (1 << others.length); m++) {
+    const take = [[c, n]];
+    for (let b = 0; b < others.length; b++) if (m >> b & 1) take.push([others[b], n]);
+    const k = take.length;
+    for (let j = 0; j <= J && k + j <= 4; j++) if (k + j >= 3) out.push({ take, j, size: k + j, g: true });
+  }
+  // Seri: aynı renk ardışık (önde okey olabilir)
+  for (let lead = 0; lead <= J; lead++) {
+    if (n - lead < 1) break;
+    const take = [[c, n]]; let used = lead, len = 1 + lead;
+    const tmp = cnt[c].slice(); tmp[n]--;
+    if (len >= 3) out.push({ take: take.slice(), j: used, size: len });
+    for (let m = n + 1; m <= 14 && len < 13; m++) {
+      const nn = m === 14 ? 1 : m;
+      if (tmp[nn] > 0) { tmp[nn]--; take.push([c, nn]); }
+      else if (used < J) used++;
+      else break;
+      len++;
+      if (len >= 3) out.push({ take: take.slice(), j: used, size: len });
+    }
+  }
+  // 1'in 13'ten sonra gelmesi (..12-13-1)
+  if (n === 1) {
+    for (let s = 12; s >= 2; s--) {
+      const take = [[c, 1]]; let miss = 0;
+      for (let m = s; m <= 13; m++) { if (cnt[c][m] > 0) take.push([c, m]); else miss++; }
+      if (miss <= J) out.push({ take, j: miss, size: 15 - s });
+    }
+  }
+  return out;
+}
+function best(cnt, J) {
+  const k = ckey(cnt, J); const h = memo.get(k); if (h !== undefined) return h;
+  const ft = first(cnt);
+  if (!ft) { memo.set(k, 0); return 0; }
+  const [c, n] = ft;
+  cnt[c][n]--; let r = best(cnt, J); cnt[c][n]++;
+  for (const o of options(cnt, J, c, n)) {
+    applyO(cnt, o, -1); const v = o.size + best(cnt, J - o.j); applyO(cnt, o, 1);
+    if (v > r) r = v;
+  }
+  memo.set(k, r); return r;
+}
+function meldCover(tiles) { if (memo.size > 400000) memo.clear(); const { cnt, J } = counts(tiles); return best(cnt, J); }
+function pairsCover(tiles) {
+  const m = new Map(); let J = 0;
+  for (const t of tiles) { const e = eff(t); if (e.j) { J++; continue; } const k = e.c * 20 + e.n; m.set(k, (m.get(k) || 0) + 1); }
+  let p = 0, s = 0; for (const v of m.values()) { p += Math.floor(v / 2); s += v % 2; }
+  const u = Math.min(J, s); return 2 * p + 2 * u + 2 * Math.floor((J - u) / 2);
+}
+function isWin(tiles) { return tiles.length === 14 && (meldCover(tiles) === 14 || pairsCover(tiles) === 14); }
+
+function solveMelds(tiles) {
+  const { cnt, J } = counts(tiles);
+  const target = best(cnt, J);
+  const chosen = []; let jl = J; let t = target;
+  while (true) {
+    const ft = first(cnt); if (!ft || t <= 0) break;
+    const [c, n] = ft; let found = false;
+    for (const o of options(cnt, jl, c, n)) {
+      applyO(cnt, o, -1);
+      if (o.size + best(cnt, jl - o.j) === t) { chosen.push(o); jl -= o.j; t -= o.size; found = true; break; }
+      applyO(cnt, o, 1);
+    }
+    if (!found) cnt[c][n]--;
+  }
+  const pool = tiles.slice();
+  const takeT = (c, n) => { const i = pool.findIndex(x => !isWild(x) && eff(x).c === c && eff(x).n === n); return i >= 0 ? pool.splice(i, 1)[0] : null; };
+  const melds = [];
+  for (const o of chosen) {
+    const reals = o.take.map(([c, n]) => takeT(c, n)).filter(Boolean);
+    const wilds = []; for (let i = 0; i < o.j; i++) { const wi = pool.findIndex(isWild); if (wi >= 0) wilds.push(pool.splice(wi, 1)[0]); }
+    melds.push(orderMeld(reals, wilds, !!o.g));
+  }
+  return { melds, rest: pool };
+}
+function orderMeld(reals, wilds, isGroup) {
+  if (isGroup || reals.length < 2 || reals.every(r => eff(r).n === eff(reals[0]).n)) return reals.concat(wilds);
+  const len = reals.length + wilds.length;
+  const ns = reals.map(r => eff(r).n);
+  const high = ns.includes(1) && Math.max(...ns) > len + 1;
+  const items = reals.map(r => ({ t: r, v: (high && eff(r).n === 1) ? 14 : eff(r).n })).sort((a, b) => a.v - b.v);
+  const out = []; const w = wilds.slice();
+  for (let i = 0; i < items.length; i++) {
+    out.push(items[i].t);
+    if (i < items.length - 1) for (let g = items[i].v + 1; g < items[i + 1].v && w.length; g++) out.push(w.shift());
+  }
+  let end = items[items.length - 1].v;
+  while (w.length && end < 14) { out.push(w.shift()); end++; }
+  while (w.length) out.unshift(w.shift());
+  return out;
+}
+
+/* ---------- Bilgisayar oyuncu ---------- */
+function potential(tiles) {
+  let p = 0; const es = tiles.map(eff);
+  for (let i = 0; i < es.length; i++) {
+    const a = es[i]; if (a.j) { p += 8; continue; }
+    for (let k = i + 1; k < es.length; k++) {
+      const b = es[k]; if (b.j) continue;
+      if (a.c === b.c) {
+        let d = Math.abs(a.n - b.n);
+        if (a.n === 1) d = Math.min(d, 14 - b.n); else if (b.n === 1) d = Math.min(d, 14 - a.n);
+        if (d === 0) p += 1; else if (d === 1) p += 3; else if (d === 2) p += 1.5;
+      } else if (a.n === b.n) p += 3;
+    }
+  }
+  return p;
+}
+function evaluate(tiles) {
+  const mc = meldCover(tiles), pc = pairsCover(tiles);
+  const cov = Math.max(mc, pc >= 10 ? pc - 1 : 0);
+  return cov * 10 + potential(tiles) * 0.5;
+}
+function bestDiscard(tiles, forbidId) {
+  // Önce okey atarak bitirme, sonra herhangi bir bitirme
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < tiles.length; i++) {
+      if (pass === 0 && !isWild(tiles[i])) continue;
+      const rest = tiles.filter((_, k) => k !== i);
+      if (isWin(rest)) return { i, win: true, v: 9999 };
+    }
+  }
+  let bi = -1, bv = -1e9;
+  for (let i = 0; i < tiles.length; i++) {
+    if (tiles[i].id === forbidId) continue;
+    if (isWild(tiles[i])) continue;
+    const rest = tiles.filter((_, k) => k !== i);
+    const v = evaluate(rest) + Math.random() * 0.4;
+    if (v > bv) { bv = v; bi = i; }
+  }
+  if (bi < 0) bi = tiles.findIndex(t => t.id !== forbidId);
+  return { i: bi, win: false, v: bv };
+}
+function aiTurn() {
+  aiTimer = null;
+  if (!G || G.over || G.turn === 0) return;
+  const p = G.turn; const h = G.hands[p];
+  if (G.phase === 'draw') {
+    const prev = (p + 3) % 4; const ld = G.disc[prev]; const top = ld[ld.length - 1];
+    let took = false;
+    if (top) {
+      const d = bestDiscard(h.concat([top]), top.id);
+      if (d.win || d.v > evaluate(h) + 4) { ld.pop(); h.push(top); took = true; setMsg(NAMES[p] + ', ' + (prev === 0 ? 'senin attığın' : NAMES[prev] + '\'nın attığı') + ' taşı aldı.'); }
+    }
+    if (!took) {
+      if (!G.pile.length) { endRound(-1); return; }
+      h.push(G.pile.pop()); setMsg(NAMES[p] + ' ortadan çekti.');
+    }
+    G.phase = 'discard'; render();
+    aiTimer = setTimeout(aiTurn, CFG.speed); return;
+  }
+  const d = bestDiscard(h, null);
+  const t = h.splice(d.i, 1)[0];
+  if (d.win) { endRound(p, t, h.slice()); return; }
+  G.disc[p].push(t); G.lastThrow = t.id;
+  nextTurn();
+}
+
+/* ---------- Oyun akışı ---------- */
+function newRound() {
+  clearTimeout(aiTimer);
+  const deck = []; let id = 0;
+  for (let c = 0; c < 4; c++) for (let n = 1; n <= 13; n++) for (let k = 0; k < 2; k++) deck.push({ id: id++, c, n, f: false });
+  deck.push({ id: id++, c: -1, n: 0, f: true }); deck.push({ id: id++, c: -1, n: 0, f: true });
+  shuffle(deck);
+  const ii = deck.findIndex(t => !t.f); const ind = deck.splice(ii, 1)[0];
+  const dealer = (G && G.nextDealer != null) ? G.nextDealer : Math.floor(Math.random() * 4);
+  const hands = [[], [], [], []];
+  for (let p = 0; p < 4; p++) { const k = p === dealer ? 15 : 14; for (let i = 0; i < k; i++) hands[p].push(deck.pop()); }
+  G = { ind, okey: { c: ind.c, n: ind.n === 13 ? 1 : ind.n + 1 }, dealer, hands, pile: deck, disc: [[], [], [], []],
+        turn: dealer, phase: 'discard', rack: new Array(SLOTS).fill(null), sel: null, newId: null, over: false,
+        nextDealer: (dealer + 1) % 4, lastThrow: null };
+  placeGroups(groupByColor(hands[0]));
+  hands[0] = null;
+  render();
+  if (G.turn !== 0) { setMsg(NAMES[G.turn] + ' başlıyor…'); aiTimer = setTimeout(aiTurn, CFG.speed + 400); }
+  else setMsg('15 taşın var, sen başlıyorsun: bir taş at.');
+}
+function nextTurn() {
+  G.turn = (G.turn + 1) % 4; G.phase = 'draw';
+  if (!G.pile.length && G.turn !== 0) { render(); endRound(-1); return; }
+  render();
+  if (G.turn !== 0) aiTimer = setTimeout(aiTurn, CFG.speed);
+  else setMsg(G.pile.length ? 'Sıra sende: ortadan çek ya da soldaki taşı al.' : 'Ortada taş kalmadı: soldaki taşı al ya da el berabere biter.');
+  if (G.turn === 0 && !G.pile.length && !G.disc[3].length) endRound(-1);
+}
+function hand0() { return G.rack.filter(Boolean); }
+function handCount(p) { return p === 0 ? hand0().length : G.hands[p].length; }
+
+function firstEmpty() {
+  let last = -1; for (let i = 0; i < SLOTS; i++) if (G.rack[i]) last = i;
+  for (let i = last + 1; i < SLOTS; i++) if (!G.rack[i]) return i;
+  for (let i = 0; i < SLOTS; i++) if (!G.rack[i]) return i;
+  return -1;
+}
+function humanDraw(src, slot) {
+  if (!G || G.over || G.turn !== 0 || G.phase !== 'draw') return;
+  let t;
+  if (src === 'pile') { if (!G.pile.length) return; t = G.pile.pop(); }
+  else { const ld = G.disc[3]; if (!ld.length) return; t = ld.pop(); }
+  if (slot == null || slot < 0 || G.rack[slot]) slot = firstEmpty();
+  G.rack[slot] = t; G.newId = t.id; G.phase = 'discard'; G.sel = null;
+  render(); setMsg('Bir taş at: sağ alttaki kutuya sürükle ya da seçip "At"a bas.');
+}
+function humanThrow(slot) {
+  if (!G || G.over) return;
+  if (G.turn !== 0) { setMsg('Sıra sende değil.'); return; }
+  if (G.phase !== 'discard') { setMsg('Önce bir taş çekmelisin.'); return; }
+  const t = G.rack[slot]; if (!t) return;
+  G.rack[slot] = null; G.disc[0].push(t); G.sel = null; G.newId = null; G.lastThrow = t.id;
+  nextTurn();
+}
+function humanFinish(slot) {
+  if (!G || G.over) return;
+  if (G.turn !== 0 || G.phase !== 'discard') { setMsg('Bitirmek için sıranın sende olması ve 15 taşın olması gerek.'); return; }
+  if (slot == null || !G.rack[slot]) { setMsg('Bitirmek için atacağın taşı seç ya da "Bitir"e sürükle.'); return; }
+  const t = G.rack[slot];
+  const rest = hand0().filter(x => x !== t);
+  if (isWin(rest)) { G.rack[slot] = null; endRound(0, t, rest); }
+  else { setMsg('Elin henüz bitmiyor. Perlere bakıp tekrar dene.'); const b = $('bFinish'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+}
+function endRound(w, last, rest) {
+  clearTimeout(aiTimer); G.over = true;
+  let html = '';
+  if (w >= 0) {
+    const pairs = pairsCover(rest) === 14;
+    const okeyAt = isWild(last);
+    let pts = pairs ? 4 : 2; if (okeyAt) pts *= 2;
+    scores[w] += pts; G.nextDealer = w;
+    html += '<h2>' + (w === 0 ? '🎉 Kazandın!' : NAMES[w] + ' kazandı') + '</h2>';
+    html += '<p>' + (pairs ? 'Çifte bitti' : 'Normal bitti') + (okeyAt ? ' · <b>okey atarak!</b>' : '') + ' — <b>+' + pts + ' puan</b></p>';
+    let groups;
+    if (pairs) groups = pairGroups(rest).groups; else { const s = solveMelds(rest); groups = s.melds; if (s.rest.length) groups.push(s.rest); }
+    html += '<div class="meldrow">' + groups.map(g => '<div class="meld">' + g.map(t => tileHTML(t, true)).join('') + '</div>').join('') + '</div>';
+    html += '<p style="font-size:13px">Son atılan taş: </p><div class="meldrow"><div class="meld">' + tileHTML(last, true) + '</div></div>';
+  } else {
+    html += '<h2>El berabere</h2><p>Ortadaki taşlar bitti, kimse bitiremedi.</p>';
+  }
+  html += '<p>Skor: ' + NAMES.map((n, i) => n + ' <b>' + scores[i] + '</b>').join(' · ') + '</p>';
+  html += '<div class="acts"><button class="btn go" id="mNext">Yeni el</button></div>';
+  save(); render(); openModal(html);
+  $('mNext').onclick = () => { closeModal(); newRound(); };
+}
+
+/* ---------- Dizme ---------- */
+function groupByColor(tiles) {
+  const g = [[], [], [], [], []];
+  for (const t of tiles) { if (isWild(t)) g[4].push(t); else g[eff(t).c].push(t); }
+  for (let c = 0; c < 4; c++) g[c].sort((a, b) => eff(a).n - eff(b).n);
+  return g.filter(x => x.length);
+}
+function pairGroups(tiles) {
+  const m = new Map(); const wild = [];
+  for (const t of tiles) { if (isWild(t)) { wild.push(t); continue; } const e = eff(t); const k = e.c * 20 + e.n; if (!m.has(k)) m.set(k, []); m.get(k).push(t); }
+  const groups = [], singles = [];
+  for (const arr of m.values()) { while (arr.length >= 2) groups.push(arr.splice(0, 2)); if (arr.length) singles.push(arr[0]); }
+  while (wild.length && singles.length) groups.push([singles.shift(), wild.shift()]);
+  if (wild.length >= 2) groups.push(wild.splice(0, 2));
+  return { groups, rest: singles.concat(wild) };
+}
+function placeGroups(groups) {
+  const total = groups.reduce((s, g) => s + g.length, 0);
+  const rack = new Array(SLOTS).fill(null);
+  let pos = 0, ok = true;
+  for (const g of groups) {
+    if (pos < 15 && pos + g.length > 15 && g.length <= 15) pos = 15;
+    if (pos + g.length > SLOTS) { ok = false; break; }
+    for (const t of g) rack[pos++] = t;
+    pos++;
+  }
+  if (!ok) { // sığmadı: boşluksuz diz
+    rack.fill(null); let i = 0; for (const g of groups) for (const t of g) rack[i++] = t;
+  }
+  G.rack = rack; G.sel = null;
+  void total;
+}
+function arrangeRuns() {
+  if (!G) return; const tiles = hand0();
+  const s = solveMelds(tiles);
+  const rest = groupByColor(s.rest).flat();
+  placeGroups(rest.length ? s.melds.concat([rest]) : s.melds); render();
+}
+function arrangePairs() {
+  if (!G) return; const p = pairGroups(hand0());
+  const groups = p.groups.slice(); if (p.rest.length) groups.push(groupByColor(p.rest).flat());
+  placeGroups(groups); render();
+}
+
+/* ---------- Görünüm ---------- */
+function tileHTML(t, small, extra) {
+  let cls = 'tile' + (small ? ' s' : '') + (extra ? ' ' + extra : '');
+  if (t.f) return '<div class="' + cls + ' fake">✤</div>';
+  const star = (!small && CFG.mark && isWild(t)) ? '<span class="star">★</span>' : '';
+  return '<div class="' + cls + '" style="color:' + COL[t.c] + '">' + t.n + '<div class="dot"></div>' + star + '</div>';
+}
+function setMsg(s) { $('msg').textContent = s; }
+function render() {
+  if (!G) return;
+  $('scores').innerHTML = NAMES.map((n, i) => n + ' <b>' + scores[i] + '</b>').join('');
+  for (const p of [1, 2, 3]) {
+    const n = handCount(p);
+    const o = $('o' + p);
+    o.className = 'opp' + (G.turn === p && !G.over ? ' turn' : '');
+    o.innerHTML = '<div class="nm">' + NAMES[p] + '</div><div class="backs">' + '<i></i>'.repeat(Math.min(n, 15)) + '</div><div class="ct">' + n + ' taş</div>';
+  }
+  const labels = ['Taş at', NAMES[1] + ' attı', NAMES[2] + ' attı', NAMES[3] + ' attı'];
+  for (let p = 0; p < 4; p++) {
+    const d = $('d' + p); const pile = G.disc[p]; const top = pile[pile.length - 1];
+    d.innerHTML = (top ? tileHTML(top, true) : '') + '<div class="lbl">' + labels[p] + (pile.length > 1 ? ' (' + pile.length + ')' : '') + '</div>';
+    d.classList.toggle('can', !G.over && G.turn === 0 && ((p === 3 && G.phase === 'draw' && !!top) || (p === 0 && G.phase === 'discard')));
+  }
+  const pl = $('pile'); pl.textContent = G.pile.length;
+  pl.classList.toggle('can', !G.over && G.turn === 0 && G.phase === 'draw' && G.pile.length > 0);
+  $('gost').innerHTML = tileHTML(G.ind, true);
+  const rk = $('rack'); let h = '';
+  for (let i = 0; i < SLOTS; i++) {
+    const t = G.rack[i];
+    h += '<div class="slot" data-src="rack" data-slot="' + i + '">' + (t ? tileHTML(t, false, (G.sel === i ? 'sel' : '') + (t.id === G.newId ? ' new' : '')) : '') + '</div>';
+  }
+  rk.innerHTML = h;
+  const myDiscard = !G.over && G.turn === 0 && G.phase === 'discard';
+  $('bThrow').disabled = !(myDiscard && G.sel != null);
+  $('bFinish').disabled = !myDiscard;
+}
+function fit() {
+  const VW = window.innerWidth, VH = window.innerHeight;
+  const rot = VH > VW * 1.05;
+  document.body.classList.toggle('rot', rot);
+  const app = $('app');
+  if (rot) { app.style.width = VH + 'px'; app.style.height = VW + 'px'; app.style.left = VW + 'px'; }
+  else { app.style.width = ''; app.style.height = ''; app.style.left = ''; }
+  const W = rot ? VH : VW, H = rot ? VW : VH;
+  let tw = Math.min((W - 30) / 15 - 3, (H - 130) / 6.1, 62);
+  tw = Math.max(tw, 18);
+  const th = tw * 1.38, sw = tw * 0.8, sh = sw * 1.38;
+  const r = document.documentElement.style;
+  r.setProperty('--tw', tw.toFixed(1) + 'px'); r.setProperty('--th', th.toFixed(1) + 'px');
+  r.setProperty('--sw', sw.toFixed(1) + 'px'); r.setProperty('--sh', sh.toFixed(1) + 'px');
+}
+
+/* ---------- Dokunma / sürükleme ---------- */
+let drag = null, overEl = null;
+function canStart(d) {
+  if (!G || G.over) return false;
+  if (d.src === 'rack') return !!G.rack[d.slot];
+  if (d.src === 'pile') return G.turn === 0 && G.phase === 'draw' && G.pile.length > 0;
+  if (d.src === 'left') return G.turn === 0 && G.phase === 'draw' && G.disc[3].length > 0;
+  return false;
+}
+function setOver(el) { if (overEl === el) return; if (overEl) overEl.classList.remove('over'); overEl = el; if (el) el.classList.add('over'); }
+function targetAt(x, y) {
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  return el.closest('.slot, #d0, #bFinish');
+}
+document.addEventListener('pointerdown', e => {
+  if ($('modal').classList.contains('on')) return;
+  const src = e.target.closest('[data-src]'); if (!src) return;
+  e.preventDefault();
+  drag = { src: src.dataset.src, slot: src.dataset.slot != null ? +src.dataset.slot : null, x: e.clientX, y: e.clientY, el: src, ghost: null, id: e.pointerId };
+}, { passive: false });
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  e.preventDefault();
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    if (!canStart(drag)) { drag = null; return; }
+    let t;
+    if (drag.src === 'rack') t = G.rack[drag.slot];
+    else if (drag.src === 'left') t = G.disc[3][G.disc[3].length - 1];
+    const tmp = document.createElement('div');
+    tmp.innerHTML = t ? tileHTML(t, false) : '<div class="tile" style="background:repeating-linear-gradient(0deg,#efe4c8 0 5px,#cdbb94 5px 6px)"></div>';
+    drag.ghost = tmp.firstChild; drag.ghost.classList.add('ghost'); document.body.appendChild(drag.ghost);
+    if (drag.src === 'rack') { const te = drag.el.querySelector('.tile'); if (te) te.style.opacity = '.3'; }
+  }
+  const g = drag.ghost; g.style.left = (e.clientX - g.offsetWidth / 2) + 'px'; g.style.top = (e.clientY - g.offsetHeight * (document.body.classList.contains('rot') ? 0.5 : 0.75)) + 'px';
+  setOver(targetAt(e.clientX, e.clientY));
+}, { passive: false });
+function endDrag(e, cancel) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null; setOver(null);
+  if (!d.ghost) { if (!cancel) tap(d); return; }
+  d.ghost.remove();
+  if (cancel) { render(); return; }
+  drop(d, targetAt(e.clientX, e.clientY));
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+
+function tap(d) {
+  if (!G || G.over) return;
+  if (d.src === 'pile') { if (canStart(d)) humanDraw('pile', null); else if (G.turn === 0 && G.phase === 'discard') setMsg('Zaten taş çektin, şimdi bir taş at.'); return; }
+  if (d.src === 'left') { if (canStart(d)) humanDraw('left', null); return; }
+  if (d.src === 'zone') { if (G.sel != null) humanThrow(G.sel); else if (G.turn === 0 && G.phase === 'discard') setMsg('Önce atacağın taşa dokun.'); return; }
+  if (d.src === 'rack') {
+    const t = G.rack[d.slot];
+    if (t) { G.sel = (G.sel === d.slot) ? null : d.slot; }
+    else if (G.sel != null) { G.rack[d.slot] = G.rack[G.sel]; G.rack[G.sel] = null; G.sel = null; }
+    render();
+  }
+}
+function drop(d, tgt) {
+  if (!G || G.over) { render(); return; }
+  if (d.src === 'rack') {
+    if (tgt && tgt.id === 'd0') { humanThrow(d.slot); render(); return; }
+    if (tgt && tgt.id === 'bFinish') { humanFinish(d.slot); render(); return; }
+    if (tgt && tgt.classList.contains('slot')) {
+      const to = +tgt.dataset.slot; const a = G.rack[d.slot];
+      G.rack[d.slot] = G.rack[to]; G.rack[to] = a; G.sel = null;
+    }
+    render(); return;
+  }
+  if (d.src === 'pile' || d.src === 'left') {
+    if (tgt && tgt.classList.contains('slot')) humanDraw(d.src, +tgt.dataset.slot);
+    else if (tgt) humanDraw(d.src, null);
+    else render();
+  }
+}
+
+/* ---------- Düğmeler ---------- */
+$('bRuns').onclick = arrangeRuns;
+$('bPairs').onclick = arrangePairs;
+$('bThrow').onclick = () => { if (G && G.sel != null) humanThrow(G.sel); };
+$('bFinish').onclick = () => humanFinish(G ? G.sel : null);
+function openModal(html) { $('box').innerHTML = html; $('modal').classList.add('on'); }
+function closeModal() { $('modal').classList.remove('on'); }
+$('bRules').onclick = () => openModal(`
+<h2>Okey nasıl oynanır?</h2>
+<ul>
+<li>106 taş var: 4 renk (kırmızı, sarı, mavi, siyah), 1–13 arası, her taştan iki tane + 2 sahte okey (✤).</li>
+<li><b>Gösterge</b> taşının aynı renkte bir fazlası <b>okey</b>dir (13'ün okeyi 1'dir). Okey joker gibi her taşın yerine geçer. Elindeki okeylerin köşesinde ★ işareti görünür.</li>
+<li><b>Sahte okey</b> (✤), okey olan taşın yerine geçer.</li>
+<li>Sıran gelince ortadaki desteden çek ya da solundaki oyuncunun attığı taşı al. Sonra bir taşı sağ alttaki kutuya at.</li>
+<li><b>Per</b>: aynı renkte sıralı en az 3 taş (12-13-1 olur, 13-1-2 olmaz) ya da aynı sayıda farklı renklerden 3–4 taş.</li>
+<li>14 taşının hepsi perlere ya da 7 çifte ayrılınca, 15. taşı <b>Bitir</b> düğmesine sürükle (ya da taşı seçip Bitir'e bas).</li>
+<li>Puan: normal bitiş 2, çift bitiş 4. Son taş olarak okeyi atarsan puan ikiye katlanır.</li>
+<li>Ortadaki taşlar biterse el berabere biter.</li>
+</ul>
+<p><b>İpucu:</b> Taşları sürükleyerek ıstakada yerini değiştirebilirsin. "Seri diz" perleri, "Çift diz" çiftleri otomatik dizer.</p>
+<div class="credit">Design: Ali Kıyak</div>
+<div class="acts"><button class="btn go" onclick="closeModal()">Tamam</button></div>`);
+$('bMenu').onclick = () => {
+  openModal(`<h2>Menü</h2>
+<label><input type="checkbox" id="cMark" ${CFG.mark ? 'checked' : ''}> Elimdeki okeyleri ★ ile işaretle</label>
+<label>Rakip hızı
+<select id="cSpeed"><option value="1200">Yavaş</option><option value="750">Normal</option><option value="350">Hızlı</option></select></label>
+<p style="font-size:13px">iPhone'da internetsiz oynamak için: Safari'de paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
+<div class="credit">Okey · Design: Ali Kıyak</div>
+<div class="acts">
+<button class="btn" id="mReset">Skoru sıfırla</button>
+<button class="btn" id="mNew">Eli yeniden dağıt</button>
+<button class="btn go" id="mClose">Kapat</button></div>`);
+  $('cSpeed').value = String(CFG.speed);
+  $('cMark').onchange = e => { CFG.mark = e.target.checked; save(); render(); };
+  $('cSpeed').onchange = e => { CFG.speed = +e.target.value; save(); };
+  $('mReset').onclick = () => { scores = [0, 0, 0, 0]; save(); render(); closeModal(); };
+  $('mNew').onclick = () => { closeModal(); newRound(); };
+  $('mClose').onclick = closeModal;
+};
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal' && G && !G.over) closeModal(); });
+
+window.addEventListener('resize', fit);
+window.addEventListener('orientationchange', () => setTimeout(fit, 200));
+fit();
+newRound();
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+</script>
+</body>
+</html>
