@@ -74,14 +74,26 @@ body.rot #app{inset:auto;top:0;transform-origin:0 0;transform:rotate(90deg);padd
 body.rot .ghost{transform:rotate(90deg) scale(1.12)}
 body.rot #box{touch-action:pan-x pan-y}
 #modal{position:absolute}
+input,textarea{-webkit-user-select:text;user-select:text}
+.av{width:calc(var(--sw)*1.15);height:calc(var(--sw)*1.15);border-radius:50%;background:#2c6e52 center/cover no-repeat;border:2px solid rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--sw)*.5);color:#fff;flex:0 0 auto}
+#me{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700}
+#me .av{width:26px;height:26px;font-size:13px;border-width:1px}
+.prow{display:flex;align-items:center;gap:10px;margin:8px 0}
+.prow .av{width:56px;height:56px;font-size:24px;border-color:#b59e6c;cursor:pointer}
+.prow input[type=text]{flex:1;font-size:16px;padding:8px 10px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;color:#2b2112;font-family:inherit}
+.prow .sm{font-size:12px;padding:6px 8px}
+.wav{display:flex;align-items:center;gap:10px}
+.wav .av{width:52px;height:52px;font-size:22px}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="bar">
+    <div id="me"></div>
     <div id="scores"></div>
     <div class="sp"></div>
     <button class="bb" id="bRules">Kurallar</button>
+    <button class="bb" id="bPlayers">Oyuncular</button>
     <button class="bb" id="bMenu">Menü</button>
   </div>
   <div id="table">
@@ -118,13 +130,24 @@ body.rot #box{touch-action:pan-x pan-y}
 'use strict';
 const COL = ['#d1372b', '#d39400', '#1d5fc4', '#1e1e1e'];
 const CN = ['Kırmızı', 'Sarı', 'Mavi', 'Siyah'];
-const NAMES = ['Sen', 'Zeynep', 'Mehmet', 'Ayşe'];
+const DEF_NAMES = ['Sen', 'Zeynep', 'Mehmet', 'Ayşe'];
+const NAMES = DEF_NAMES.slice();
+let PICS = [null, null, null, null];
 const SLOTS = 30;
 const $ = id => document.getElementById(id);
 
 let CFG = { mark: true, speed: 750 };
 let scores = [0, 0, 0, 0];
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('okey_cfg') || '{}')); } catch (e) {}
+try { const n = JSON.parse(localStorage.getItem('okey_names')); if (Array.isArray(n) && n.length === 4) n.forEach((v, i) => { if (typeof v === 'string' && v.trim()) NAMES[i] = v.trim().slice(0, 16); }); } catch (e) {}
+try { const pc = JSON.parse(localStorage.getItem('okey_pics')); if (Array.isArray(pc) && pc.length === 4) PICS = pc.map(v => (typeof v === 'string' && v.startsWith('data:image/')) ? v : null); } catch (e) {}
+function savePlayers() { try { localStorage.setItem('okey_names', JSON.stringify(NAMES)); localStorage.setItem('okey_pics', JSON.stringify(PICS)); } catch (e) { alertMsg('Resimler kaydedilemedi (yer yok).'); } }
+function alertMsg(m) { const el = document.getElementById('msg'); if (el) el.textContent = m; }
+function esc(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function avHTML(i, extraStyle) {
+  if (PICS[i]) return '<div class="av" style="background-image:url(' + PICS[i] + ')' + (extraStyle || '') + '"></div>';
+  return '<div class="av"' + (extraStyle ? ' style="' + extraStyle + '"' : '') + '>' + esc((NAMES[i] || '?').charAt(0).toUpperCase()) + '</div>';
+}
 try { const s = JSON.parse(localStorage.getItem('okey_scores')); if (Array.isArray(s) && s.length === 4) scores = s; } catch (e) {}
 function save() { try { localStorage.setItem('okey_scores', JSON.stringify(scores)); localStorage.setItem('okey_cfg', JSON.stringify(CFG)); } catch (e) {} }
 
@@ -381,7 +404,7 @@ function endRound(w, last, rest) {
     const okeyAt = isWild(last);
     let pts = pairs ? 4 : 2; if (okeyAt) pts *= 2;
     scores[w] += pts; G.nextDealer = w;
-    html += '<h2>' + (w === 0 ? '🎉 Kazandın!' : NAMES[w] + ' kazandı') + '</h2>';
+    html += '<div class="wav">' + avHTML(w) + '<h2>' + (w === 0 ? '🎉 Kazandın!' : esc(NAMES[w]) + ' kazandı') + '</h2></div>';
     html += '<p>' + (pairs ? 'Çifte bitti' : 'Normal bitti') + (okeyAt ? ' · <b>okey atarak!</b>' : '') + ' — <b>+' + pts + ' puan</b></p>';
     let groups;
     if (pairs) groups = pairGroups(rest).groups; else { const s = solveMelds(rest); groups = s.melds; if (s.rest.length) groups.push(s.rest); }
@@ -390,7 +413,7 @@ function endRound(w, last, rest) {
   } else {
     html += '<h2>El berabere</h2><p>Ortadaki taşlar bitti, kimse bitiremedi.</p>';
   }
-  html += '<p>Skor: ' + NAMES.map((n, i) => n + ' <b>' + scores[i] + '</b>').join(' · ') + '</p>';
+  html += '<p>Skor: ' + NAMES.map((n, i) => esc(n) + ' <b>' + scores[i] + '</b>').join(' · ') + '</p>';
   html += '<div class="acts"><button class="btn go" id="mNext">Yeni el</button></div>';
   save(); render(); openModal(html);
   $('mNext').onclick = () => { closeModal(); newRound(); };
@@ -450,14 +473,15 @@ function tileHTML(t, small, extra) {
 function setMsg(s) { $('msg').textContent = s; }
 function render() {
   if (!G) return;
-  $('scores').innerHTML = NAMES.map((n, i) => n + ' <b>' + scores[i] + '</b>').join('');
+  $('me').innerHTML = avHTML(0);
+  $('scores').innerHTML = NAMES.map((n, i) => esc(n) + ' <b>' + scores[i] + '</b>').join('');
   for (const p of [1, 2, 3]) {
     const n = handCount(p);
     const o = $('o' + p);
     o.className = 'opp' + (G.turn === p && !G.over ? ' turn' : '');
-    o.innerHTML = '<div class="nm">' + NAMES[p] + '</div><div class="backs">' + '<i></i>'.repeat(Math.min(n, 15)) + '</div><div class="ct">' + n + ' taş</div>';
+    o.innerHTML = avHTML(p) + '<div class="nm">' + esc(NAMES[p]) + '</div><div class="backs">' + '<i></i>'.repeat(Math.min(n, 15)) + '</div><div class="ct">' + n + ' taş</div>';
   }
-  const labels = ['Taş at', NAMES[1] + ' attı', NAMES[2] + ' attı', NAMES[3] + ' attı'];
+  const labels = ['Taş at', esc(NAMES[1]) + ' attı', esc(NAMES[2]) + ' attı', esc(NAMES[3]) + ' attı'];
   for (let p = 0; p < 4; p++) {
     const d = $('d' + p); const pile = G.disc[p]; const top = pile[pile.length - 1];
     d.innerHTML = (top ? tileHTML(top, true) : '') + '<div class="lbl">' + labels[p] + (pile.length > 1 ? ' (' + pile.length + ')' : '') + '</div>';
@@ -610,6 +634,40 @@ $('bMenu').onclick = () => {
   $('mNew').onclick = () => { closeModal(); newRound(); };
   $('mClose').onclick = closeModal;
 };
+function resizeImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const S = 160, c = document.createElement('canvas'); c.width = S; c.height = S;
+      const k = Math.min(img.width, img.height), sx = (img.width - k) / 2, sy = (img.height - k) / 2;
+      c.getContext('2d').drawImage(img, sx, sy, k, k, 0, 0, S, S);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(); };
+    img.src = url;
+  });
+}
+function openPlayers() {
+  const rows = [0, 1, 2, 3].map(i => `<div class="prow">
+    <label for="pf${i}" title="Resim seç">${avHTML(i)}</label>
+    <input type="file" id="pf${i}" accept="image/*" style="display:none">
+    <input type="text" id="pn${i}" maxlength="16" value="${esc(NAMES[i])}" placeholder="${esc(DEF_NAMES[i])}">
+    <button class="btn sm" id="pr${i}">Resmi kaldır</button></div>`).join('');
+  openModal(`<h2>Oyuncular</h2><p style="font-size:13px">Resmi değiştirmek için yuvarlağa dokun. İlk satır sensin.</p>${rows}
+<div class="acts"><button class="btn" id="pDef">Varsayılana dön</button><button class="btn go" id="pOk">Kaydet</button></div>
+<div class="credit">Design: Ali Kıyak</div>`);
+  for (let i = 0; i < 4; i++) {
+    $('pf' + i).onchange = async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try { PICS[i] = await resizeImage(f); readNames(); savePlayers(); openPlayers(); render(); } catch (err) { alertMsg('Resim açılamadı.'); }
+    };
+    $('pr' + i).onclick = () => { PICS[i] = null; readNames(); savePlayers(); openPlayers(); render(); };
+  }
+  $('pDef').onclick = () => { for (let i = 0; i < 4; i++) { NAMES[i] = DEF_NAMES[i]; PICS[i] = null; } savePlayers(); openPlayers(); render(); };
+  $('pOk').onclick = () => { readNames(); savePlayers(); closeModal(); render(); };
+}
+function readNames() { for (let i = 0; i < 4; i++) { const el = $('pn' + i); if (el) { const v = el.value.trim().slice(0, 16); NAMES[i] = v || DEF_NAMES[i]; } } }
+$('bPlayers').onclick = openPlayers;
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && G && !G.over) closeModal(); });
 
 window.addEventListener('resize', fit);
