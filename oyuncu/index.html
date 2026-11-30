@@ -111,6 +111,12 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .joinrow input{flex:1;font-size:22px;letter-spacing:4px;text-transform:uppercase;padding:8px 10px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;font-family:inherit;text-align:center}
 .onst{font-size:13px;color:#7a6a4a;margin:6px 0}
 .onerr{color:#b3261e}
+.pwrap{display:flex;flex-direction:column;align-items:center;gap:3px}
+.pwrap .fh{font-size:10px;font-weight:700;color:#ffd27a;display:none;white-space:nowrap;margin-top:6px}
+#pile.fin{outline:3px dashed #ffd27a;outline-offset:3px}
+.pwrap.fin .fh{display:block}
+#pile.over{outline:3px solid #fff;outline-offset:3px}
+.tile.bad{box-shadow:0 2px 0 #b9a77c,0 0 0 3px #e5484d,0 3px 8px rgba(0,0,0,.4)}
 /* Sade görünüm */
 .hid{display:none !important}
 .bb.main{font-size:14px;padding:6px 14px;font-weight:700}
@@ -172,7 +178,7 @@ body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,bod
     <div class="row">
       <div class="opp" id="o3"></div>
       <div id="center">
-        <div id="pile" data-src="pile"></div>
+        <div class="pwrap" id="pwrap"><div id="pile" data-src="pile"></div><div class="fh">Bitirmek için buraya</div></div>
         <div class="gwrap"><div id="gost"></div><div>Gösterge</div></div>
         <div id="msg"></div>
       </div>
@@ -500,14 +506,77 @@ function humanThrow(slot) {
   G.rack[slot] = null; G.disc[0].push(t); G.sel = null; G.newId = null; G.lastThrow = t.id;
   nextTurn();
 }
+/* Istakadaki dizilimi kontrol et: boşlukla ayrılmış her grup per olmalı (ya da hepsi çift) */
+function rackGroups(skip) {
+  const groups = []; let cur = [];
+  for (let i = 0; i < SLOTS; i++) {
+    if (i === 15 && cur.length) { groups.push(cur); cur = []; }
+    const t = (i === skip) ? null : G.rack[i];
+    if (t) cur.push(t); else if (cur.length) { groups.push(cur); cur = []; }
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+function isSetG(g) {
+  if (g.length < 3 || g.length > 4) return false;
+  const r = g.filter(t => !isWild(t)).map(eff);
+  if (!r.length) return true;
+  if (!r.every(e => e.n === r[0].n)) return false;
+  return new Set(r.map(e => e.c)).size === r.length;
+}
+function isRunOrdered(g) {
+  if (g.length < 3 || g.length > 13) return false;
+  const r = g.filter(t => !isWild(t)).map(eff);
+  if (r.length && !r.every(e => e.c === r[0].c)) return false;
+  for (let s = 1; s + g.length - 1 <= 14; s++) {
+    let ok = true;
+    for (let k = 0; k < g.length && ok; k++) {
+      const t = g[k]; if (isWild(t)) continue;
+      const v = s + k, e = eff(t);
+      if (e.n !== (v === 14 ? 1 : v)) ok = false;
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+function isRunG(g) { return isRunOrdered(g) || isRunOrdered(g.slice().reverse()); }
+function isPairChain(g) {
+  if (g.length % 2) return false;
+  for (let i = 0; i < g.length; i += 2) {
+    const a = g[i], b = g[i + 1];
+    if (isWild(a) || isWild(b)) continue;
+    const x = eff(a), y = eff(b); if (x.c !== y.c || x.n !== y.n) return false;
+  }
+  return true;
+}
+function checkArrangement(skip) {
+  const groups = rackGroups(skip);
+  const total = groups.reduce((n, g) => n + g.length, 0);
+  if (total !== 14) return { ok: false, bad: [] };
+  if (groups.every(isPairChain)) return { ok: true, pairs: true };
+  const bad = groups.filter(g => !(isSetG(g) || isRunG(g)));
+  return { ok: bad.length === 0, bad };
+}
+function flashBad(groups) {
+  G.bad = new Set(groups.flat().map(t => t.id)); render();
+  setTimeout(() => { if (G) { G.bad = null; render(); } }, 2600);
+}
 function humanFinish(slot) {
   if (!G || G.over) return;
   if (G.turn !== 0 || G.phase !== 'discard') { setMsg('Bitirmek için sıranın sende olması ve 15 taşın olması gerek.'); return; }
-  if (slot == null || !G.rack[slot]) { setMsg('Bitirmek için atacağın taşı seç ya da "Bitir"e sürükle.'); return; }
+  if (slot == null || !G.rack[slot]) { setMsg('Son taşını ortadaki desteye sürükle (ya da seçip desteye dokun).'); return; }
   const t = G.rack[slot];
   const rest = hand0().filter(x => x !== t);
-  if (isWin(rest)) { if (ON.role === 'client') { if (G.busy) return; G.busy = true; csend({ type: 'finish', id: t.id }); return; } G.rack[slot] = null; endRound(0, t, rest); }
-  else { setMsg('Elin henüz bitmiyor. Perlere bakıp tekrar dene.'); const b = $('bFinish'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+  const chk = checkArrangement(slot);
+  if (!chk.ok) {
+    if (chk.bad && chk.bad.length) { flashBad(chk.bad); setMsg('Kırmızı çerçeveli taşlar per değil. Perleri aralarında boşluk bırakarak diz.'); }
+    else setMsg('Elin bitmiyor.');
+    const pl = $('pile'); pl.classList.remove('shake'); void pl.offsetWidth; pl.classList.add('shake');
+    return;
+  }
+  if (!isWin(rest)) { setMsg('Elin bitmiyor.'); return; }
+  if (ON.role === 'client') { if (G.busy) return; G.busy = true; csend({ type: 'finish', id: t.id }); return; }
+  G.rack[slot] = null; endRound(0, t, rest);
 }
 function endRound(w, last, rest) {
   clearTimeout(aiTimer); G.over = true;
@@ -647,14 +716,16 @@ function render() {
   const rk = $('rack'); let h = '';
   for (let i = 0; i < SLOTS; i++) {
     const t = G.rack[i];
-    h += '<div class="slot" data-src="rack" data-slot="' + i + '">' + (t ? tileHTML(t, false, (G.sel === i ? 'sel' : '') + (t.id === G.newId ? ' new' : '')) : '') + '</div>';
+    h += '<div class="slot" data-src="rack" data-slot="' + i + '">' + (t ? tileHTML(t, false, (G.sel === i ? 'sel' : '') + (t.id === G.newId ? ' new' : '') + (G.bad && G.bad.has(t.id) ? ' bad' : '')) : '') + '</div>';
   }
   rk.innerHTML = h;
   const myDiscard = !G.over && G.turn === 0 && G.phase === 'discard';
   $('bThrow').disabled = !(myDiscard && G.sel != null);
   $('bFinish').disabled = !myDiscard;
   $('bThrow').classList.toggle('off', !myDiscard);
-  $('bFinish').classList.toggle('off', !myDiscard);
+  $('bFinish').classList.add('off');
+  pl.classList.toggle('fin', myDiscard);
+  $('pwrap').classList.toggle('fin', myDiscard);
   if (ON.role === 'host' && ON.started) broadcastState();
   kbRender();
 }
@@ -686,7 +757,7 @@ function canStart(d) {
 function setOver(el) { if (overEl === el) return; if (overEl) overEl.classList.remove('over'); overEl = el; if (el) el.classList.add('over'); }
 function targetAt(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
-  return el.closest('.slot, #d0, #bFinish');
+  return el.closest('.slot, #d0, #bFinish, #pile');
 }
 document.addEventListener('pointerdown', e => {
   if ($('modal').classList.contains('on')) return;
@@ -724,7 +795,7 @@ document.addEventListener('pointercancel', e => endDrag(e, true));
 
 function tap(d) {
   if (!G || G.over) return;
-  if (d.src === 'pile') { if (canStart(d)) humanDraw('pile', null); else if (G.turn === 0 && G.phase === 'discard') setMsg('Zaten taş çektin, şimdi bir taş at.'); return; }
+  if (d.src === 'pile') { if (canStart(d)) humanDraw('pile', null); else if (G.turn === 0 && G.phase === 'discard') { if (G.sel != null) humanFinish(G.sel); else setMsg('Bitirmek için son taşını desteye sürükle ya da önce taşı seçip desteye dokun.'); } return; }
   if (d.src === 'left') { if (canStart(d)) humanDraw('left', null); return; }
   if (d.src === 'zone') { if (G.sel != null) humanThrow(G.sel); else if (G.turn === 0 && G.phase === 'discard') setMsg('Önce atacağın taşa dokun.'); return; }
   if (d.src === 'rack') {
@@ -738,7 +809,7 @@ function drop(d, tgt) {
   if (!G || G.over) { render(); return; }
   if (d.src === 'rack') {
     if (tgt && tgt.id === 'd0') { humanThrow(d.slot); render(); return; }
-    if (tgt && tgt.id === 'bFinish') { humanFinish(d.slot); render(); return; }
+    if (tgt && (tgt.id === 'bFinish' || tgt.id === 'pile')) { humanFinish(d.slot); if (G && !G.over) render(); return; }
     if (tgt && tgt.classList.contains('slot')) {
       const to = +tgt.dataset.slot; const a = G.rack[d.slot];
       G.rack[d.slot] = G.rack[to]; G.rack[to] = a; G.sel = null;
@@ -767,7 +838,7 @@ $('bRules').onclick = () => openModal(`
 <li><b>Sahte okey</b> (✤), okey olan taşın yerine geçer.</li>
 <li>Sıran gelince ortadaki desteden çek ya da solundaki oyuncunun attığı taşı al. Sonra bir taşı sağ alttaki kutuya at.</li>
 <li><b>Per</b>: aynı renkte sıralı en az 3 taş (12-13-1 olur, 13-1-2 olmaz) ya da aynı sayıda farklı renklerden 3–4 taş.</li>
-<li>14 taşının hepsi perlere ya da 7 çifte ayrılınca, 15. taşı <b>Bitir</b> düğmesine sürükle (ya da taşı seçip Bitir'e bas).</li>
+<li><b>Bitirmek:</b> 14 taşını ıstakada perlere ayır (perlerin arasında boşluk bırak) ya da 7 çifti yan yana diz. Sonra 15. taşı <b>ortadaki desteye</b> sürükle (ya da taşı seçip desteye dokun). Dizilim yanlışsa hatalı taşlar kırmızı çerçeveyle gösterilir.</li>
 <li>Puan: normal bitiş 2, çift bitiş 4. Son taş olarak okeyi atarsan puan ikiye katlanır.</li>
 <li>Ortadaki taşlar biterse el berabere biter.</li>
 </ul>
@@ -787,7 +858,7 @@ ${IS_PLAYER ? '' : `<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
 <div class="ptrow">Çifte bitiş <input type="number" inputmode="numeric" id="ptC" min="0" max="999" value="${CFG.pts.cift}"></div>
 <div class="ptrow">Okey atarak bitirince <select id="ptX"><option value="1">aynı puan (×1)</option><option value="2">2 katı (×2)</option><option value="3">3 katı (×3)</option><option value="4">4 katı (×4)</option></select></div>`}
 <p style="font-size:13px">iPhone'da internetsiz oynamak için: Safari'de paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
-<div class="credit">${IS_PLAYER ? 'Okey Oyuncu' : 'Okey Yönetici'} · Design: Ali Kıyak</div>
+<div class="credit">Design: Ali Kıyak</div>
 <div class="acts">
 <button class="btn" id="mNew">Eli yeniden dağıt</button>
 <button class="btn go" id="mClose">Kapat</button></div>`);
@@ -863,7 +934,7 @@ $('bLog').onclick = () => openLog(false);
 if (IS_PLAYER) { $('bLog').style.display = 'none'; document.title = 'Okey Oyuncu'; }
 /* ---------- Kumanda / klavye ---------- */
 const KB = { on: false, zone: 'rack', cur: 0, bi: 0, last: '' };
-const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['finish', 'bFinish', 'Bitir'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
+const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
   ['online', 'bOnChip'], ['main', 'bMain']];
 function barOk(i) { const el = $(BAR[i][1]); return el && el.offsetParent !== null; }
 function modalOpen() { return $('modal').classList.contains('on'); }
@@ -893,7 +964,7 @@ function kbEnter() {
     return;
   }
   const id = BAR[KB.bi][0];
-  if (id === 'pile') { humanDraw('pile', null); return; }
+  if (id === 'pile') { if (G.turn === 0 && G.phase === 'discard') { if (G.sel != null) humanFinish(G.sel); else setMsg('Önce ıstakadan bitireceğin taşı seç.'); } else humanDraw('pile', null); return; }
   if (id === 'left') { humanDraw('left', null); return; }
   if (id === 'throw') { if (G.sel != null) { const s = G.sel; KB.zone = 'rack'; KB.cur = s; humanThrow(s); } else setMsg('Önce ıstakadan atacağın taşı seç (aşağı in, taşın üstünde OK).'); return; }
   if (id === 'finish') { if (G.sel != null) humanFinish(G.sel); else setMsg('Önce ıstakadan bitireceğin taşı seç.'); return; }
@@ -1329,7 +1400,7 @@ function openMain() {
     ['rules', '❓', 'Kurallar', 'bRules']
   ].filter(x => !(IS_PLAYER && x[0] === 'log'));
   openModal('<h2>Menü</h2><div class="mgrid">' + items.map(x => `<button data-go="${x[3]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + '</div>'
-    + `<div class="credit">${IS_PLAYER ? 'Okey Oyuncu' : 'Okey Yönetici'} · Design: Ali Kıyak</div><div class="acts"><button class="btn go" id="mmClose">Kapat</button></div>`);
+    + `<div class="credit">Design: Ali Kıyak</div><div class="acts"><button class="btn go" id="mmClose">Kapat</button></div>`);
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); $(id).click(); });
   $('mmClose').onclick = closeModal;
 }
