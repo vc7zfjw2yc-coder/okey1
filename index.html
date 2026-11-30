@@ -726,6 +726,7 @@ function render() {
   pl.classList.toggle('fin', myDiscard);
   $('pwrap').classList.toggle('fin', myDiscard);
   if (ON.role === 'host' && ON.started) broadcastState();
+  if (!drag || !drag.ghost) document.querySelectorAll('.ghost').forEach(g => g.remove());
   kbRender();
 }
 function fit() {
@@ -758,11 +759,26 @@ function targetAt(x, y) {
   const el = document.elementFromPoint(x, y); if (!el) return null;
   return el.closest('.slot, #d0, #bFinish, #pile');
 }
+/* Yarım kalan sürüklemeyi temizle: havada kalan taş kopyası olmasın */
+function cancelDrag(rerender) {
+  const had = !!drag;
+  if (drag && drag.ghost) drag.ghost.remove();
+  drag = null; setOver(null);
+  document.querySelectorAll('.ghost').forEach(g => g.remove());
+  if ((had || rerender) && G && !$('modal').classList.contains('on')) render();
+}
 document.addEventListener('pointerdown', e => {
+  if (drag) {
+    // İlk parmak hâlâ hareket ediyorsa ikinci parmağı yok say; bir süredir sessizse sürükleme yarım kalmıştır
+    if (e.pointerId !== drag.id && drag.ghost && Date.now() - drag.t < 400) return;
+    cancelDrag(true);                                  // önceki sürükleme yarım kalmışsa temizle
+  }
+  document.querySelectorAll('.ghost').forEach(g => g.remove());
+  if (!e.isPrimary) return;
   if ($('modal').classList.contains('on')) return;
   const src = e.target.closest('[data-src]'); if (!src) return;
   e.preventDefault();
-  drag = { src: src.dataset.src, slot: src.dataset.slot != null ? +src.dataset.slot : null, x: e.clientX, y: e.clientY, el: src, ghost: null, id: e.pointerId };
+  drag = { src: src.dataset.src, slot: src.dataset.slot != null ? +src.dataset.slot : null, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, el: src, ghost: null, id: e.pointerId, t: Date.now() };
 }, { passive: false });
 document.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -778,6 +794,7 @@ document.addEventListener('pointermove', e => {
     drag.ghost = tmp.firstChild; drag.ghost.classList.add('ghost'); document.body.appendChild(drag.ghost);
     if (drag.src === 'rack') { const te = drag.el.querySelector('.tile'); if (te) te.style.opacity = '.3'; }
   }
+  drag.lx = e.clientX; drag.ly = e.clientY; drag.t = Date.now();
   const g = drag.ghost; g.style.left = (e.clientX - g.offsetWidth / 2) + 'px'; g.style.top = (e.clientY - g.offsetHeight * (document.body.classList.contains('rot') ? 0.5 : 0.75)) + 'px';
   setOver(targetAt(e.clientX, e.clientY));
 }, { passive: false });
@@ -791,6 +808,17 @@ function endDrag(e, cancel) {
 }
 document.addEventListener('pointerup', e => endDrag(e, false));
 document.addEventListener('pointercancel', e => endDrag(e, true));
+// Yedek: parmak kalktı ama "bırakma" olayı gelmediyse son konuma bırak
+document.addEventListener('touchend', e => {
+  if (e.touches.length) return;
+  const d = drag; if (!d) return;
+  setTimeout(() => { if (drag === d) endDrag({ pointerId: d.id, clientX: d.lx, clientY: d.ly }, false); }, 120);
+}, { passive: true });
+document.addEventListener('touchcancel', () => { if (drag) setTimeout(() => cancelDrag(true), 60); }, { passive: true });
+// Uygulama arka plana geçerse ya da pencere odağı kaybolursa
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag(true); });
+window.addEventListener('blur', () => cancelDrag(false));
+window.addEventListener('pagehide', () => cancelDrag(false));
 
 function tap(d) {
   if (!G || G.over) return;
@@ -827,7 +855,7 @@ $('bRuns').onclick = arrangeRuns;
 $('bPairs').onclick = arrangePairs;
 $('bThrow').onclick = () => { if (G && G.sel != null) humanThrow(G.sel); };
 $('bFinish').onclick = () => humanFinish(G ? G.sel : null);
-function openModal(html) { $('box').innerHTML = html; $('modal').classList.add('on'); if (KB.on) { kbRender(); setTimeout(() => { const els = modalFocusables(); const f = els.find(x => x.classList.contains('go')) || els[0]; if (f) f.focus(); }, 30); } }
+function openModal(html) { if (drag || document.querySelector('.ghost')) { if (drag && drag.ghost) drag.ghost.remove(); drag = null; setOver(null); document.querySelectorAll('.ghost').forEach(g => g.remove()); } $('box').innerHTML = html; $('modal').classList.add('on'); if (KB.on) { kbRender(); setTimeout(() => { const els = modalFocusables(); const f = els.find(x => x.classList.contains('go')) || els[0]; if (f) f.focus(); }, 30); } }
 function closeModal() { $('modal').classList.remove('on'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); kbRender(); }
 $('bRules').onclick = () => openModal(`
 <h2>Okey nasıl oynanır?</h2>
