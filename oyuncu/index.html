@@ -111,6 +111,29 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .joinrow input{flex:1;font-size:22px;letter-spacing:4px;text-transform:uppercase;padding:8px 10px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;font-family:inherit;text-align:center}
 .onst{font-size:13px;color:#7a6a4a;margin:6px 0}
 .onerr{color:#b3261e}
+/* Sade görünüm */
+.hid{display:none !important}
+.bb.main{font-size:14px;padding:6px 14px;font-weight:700}
+.bb.chip{background:#1f7a3d;border-color:#7fe0a8;font-weight:700}
+#me{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.22);padding:3px 12px 3px 3px;border-radius:20px}
+#me .av{width:28px;height:28px;font-size:13px;border-width:1px}
+#me .mn{font-weight:700;font-size:13px}
+#me .sc{font-size:13px;color:#ffd27a;font-weight:800}
+#me .sc i{font-style:normal;opacity:.65;font-weight:600;color:#f4efe2}
+#me.turn{box-shadow:0 0 0 2px #ffc861,0 0 14px rgba(255,200,97,.5)}
+.opp{background:rgba(0,0,0,.22);border-radius:14px}
+.opp .ct{font-size:11px;opacity:.8}
+.opp .ct b{color:#ffd27a;font-weight:800}
+.disc{border:2px solid transparent;background:transparent}
+.disc .lbl{display:none}
+.disc.can .lbl{display:block;font-size:10px;font-weight:700;opacity:1}
+.disc.can{border-style:dashed}
+#msg{background:rgba(0,0,0,.25);border-radius:16px;padding:6px 12px;min-height:0}
+#msg:empty{display:none}
+.btns .btn.off{display:none}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:10px 0}
+.mgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border-radius:14px;border:0;background:#efe2c2;color:#2b2112;font-weight:700;font-size:14px;font-family:inherit;box-shadow:0 2px 0 #b59e6c}
+.mgrid button span{font-size:24px;line-height:1}
 .bgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:10px 0}
 .bgs button{height:70px;border-radius:12px;border:3px solid transparent;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;padding:6px;font-family:inherit;background-size:cover;background-position:center}
 .bgs button.on{border-color:#d99a00;box-shadow:0 0 0 2px #fff inset}
@@ -127,14 +150,18 @@ body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,bod
 <div id="app">
   <div id="bar">
     <div id="me"></div>
-    <div id="scores"></div>
+    <div id="scores" class="hid"></div>
     <div class="sp"></div>
+    <button class="bb chip hid" id="bOnChip">● Online</button>
+    <button class="bb main" id="bMain">☰ Menü</button>
+    <span class="hid">
     <button class="bb" id="bRules">Kurallar</button>
     <button class="bb" id="bOnline">Online</button>
     <button class="bb" id="bLog">Defter</button>
     <button class="bb" id="bBg">Arka plan</button>
     <button class="bb" id="bPlayers">Oyuncular</button>
     <button class="bb" id="bMenu">Menü</button>
+    </span>
   </div>
   <div id="table">
     <div class="row">
@@ -594,21 +621,24 @@ function tileHTML(t, small, extra) {
 function setMsg(s) { $('msg').textContent = s; }
 function render() {
   if (!G) return;
-  $('me').innerHTML = avHTML(0);
   const tt = totalsView();
   const tgv = targetView();
   $('scores').innerHTML = [0, 1, 2, 3].map(i => esc(pname(i)) + ' <b>' + tt[i] + '</b>').join('') + (tgv > 0 ? '<span class="tg">/ ' + tgv + '</span>' : '');
   $('bOnline').classList.toggle('on', !!ON.role);
+  $('bOnChip').classList.toggle('hid', !ON.role);
+  const me = $('me');
+  me.className = (G.turn === 0 && !G.over) ? 'turn' : '';
+  me.innerHTML = avHTML(0) + '<span class="mn">' + esc(pname(0)) + '</span><span class="sc">' + tt[0] + (tgv > 0 ? '<i> / ' + tgv + '</i>' : '') + '</span>';
   for (const p of [1, 2, 3]) {
     const n = handCount(p);
     const o = $('o' + p);
     o.className = 'opp' + (G.turn === p && !G.over ? ' turn' : '');
-    o.innerHTML = avHTML(p) + '<div class="oi"><div class="nm">' + esc(pname(p)) + '</div><div class="backs">' + '<i></i>'.repeat(Math.min(n, 15)) + '</div><div class="ct">' + n + ' taş</div></div>';
+    o.innerHTML = avHTML(p) + '<div class="oi"><div class="nm">' + esc(pname(p)) + '</div><div class="ct"><b>' + tt[p] + '</b> puan · ' + n + ' taş</div></div>';
   }
-  const labels = ['Taş at', esc(pname(1)) + ' attı', esc(pname(2)) + ' attı', esc(pname(3)) + ' attı'];
+  const labels = ['At', '', '', 'Al'];
   for (let p = 0; p < 4; p++) {
     const d = $('d' + p); const pile = G.disc[p]; const top = pile[pile.length - 1];
-    d.innerHTML = (top ? tileHTML(top, true) : '') + '<div class="lbl">' + labels[p] + (pile.length > 1 ? ' (' + pile.length + ')' : '') + '</div>';
+    d.innerHTML = (top ? tileHTML(top, true) : '') + '<div class="lbl">' + labels[p] + '</div>';
     d.classList.toggle('can', !G.over && G.turn === 0 && ((p === 3 && G.phase === 'draw' && !!top) || (p === 0 && G.phase === 'discard')));
   }
   const pl = $('pile'); pl.textContent = G.pile.length;
@@ -623,6 +653,8 @@ function render() {
   const myDiscard = !G.over && G.turn === 0 && G.phase === 'discard';
   $('bThrow').disabled = !(myDiscard && G.sel != null);
   $('bFinish').disabled = !myDiscard;
+  $('bThrow').classList.toggle('off', !myDiscard);
+  $('bFinish').classList.toggle('off', !myDiscard);
   if (ON.role === 'host' && ON.started) broadcastState();
   kbRender();
 }
@@ -832,7 +864,8 @@ if (IS_PLAYER) { $('bLog').style.display = 'none'; document.title = 'Okey Oyuncu
 /* ---------- Kumanda / klavye ---------- */
 const KB = { on: false, zone: 'rack', cur: 0, bi: 0, last: '' };
 const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['finish', 'bFinish', 'Bitir'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
-  ['online', 'bOnline'], ['log', 'bLog'], ['bg', 'bBg'], ['players', 'bPlayers'], ['menu', 'bMenu'], ['rules', 'bRules']].filter(b => !(IS_PLAYER && b[0] === 'log'));
+  ['online', 'bOnChip'], ['main', 'bMain']];
+function barOk(i) { const el = $(BAR[i][1]); return el && el.offsetParent !== null; }
 function modalOpen() { return $('modal').classList.contains('on'); }
 function kbAuto() {
   if (!KB.on || !G) return;
@@ -902,12 +935,12 @@ document.addEventListener('keydown', e => {
   if (KB.zone === 'rack') {
     if (k === 'ArrowLeft') KB.cur = Math.max(0, KB.cur - 1);
     else if (k === 'ArrowRight') KB.cur = Math.min(SLOTS - 1, KB.cur + 1);
-    else if (k === 'ArrowUp') { if (KB.cur >= 15) KB.cur -= 15; else { KB.zone = 'bar'; if (KB.bi > 5) KB.bi = (G && G.turn === 0 && G.phase === 'discard') ? 2 : 0; } }
+    else if (k === 'ArrowUp') { if (KB.cur >= 15) KB.cur -= 15; else { KB.zone = 'bar'; KB.bi = (G && G.turn === 0 && G.phase === 'discard') ? 2 : (G && G.turn === 0 ? 0 : 4); if (!barOk(KB.bi)) KB.bi = 4; } }
     else if (k === 'ArrowDown') { if (KB.cur < 15) KB.cur += 15; }
     else if (k === 'Enter') { kbEnter(); return; }
   } else {
-    if (k === 'ArrowLeft') KB.bi = (KB.bi - 1 + BAR.length) % BAR.length;
-    else if (k === 'ArrowRight') KB.bi = (KB.bi + 1) % BAR.length;
+    if (k === 'ArrowLeft') { let n = 0; do { KB.bi = (KB.bi - 1 + BAR.length) % BAR.length; } while (!barOk(KB.bi) && ++n < BAR.length); }
+    else if (k === 'ArrowRight') { let n = 0; do { KB.bi = (KB.bi + 1) % BAR.length; } while (!barOk(KB.bi) && ++n < BAR.length); }
     else if (k === 'ArrowDown') KB.zone = 'rack';
     else if (k === 'Enter') { kbEnter(); return; }
   }
@@ -1286,6 +1319,22 @@ function openBg() {
   $('bgOk').onclick = closeModal;
 }
 $('bBg').onclick = openBg;
+function openMain() {
+  const items = [
+    ['online', '🌐', ON.role ? 'Online (bağlı)' : 'Online oyna', 'bOnline'],
+    ['players', '👤', 'Oyuncular', 'bPlayers'],
+    ['bg', '🎨', 'Arka plan', 'bBg'],
+    ['log', '📒', 'Kayıt defteri', 'bLog'],
+    ['menu', '⚙️', IS_PLAYER ? 'Ayarlar' : 'Ayarlar ve puanlar', 'bMenu'],
+    ['rules', '❓', 'Kurallar', 'bRules']
+  ].filter(x => !(IS_PLAYER && x[0] === 'log'));
+  openModal('<h2>Menü</h2><div class="mgrid">' + items.map(x => `<button data-go="${x[3]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + '</div>'
+    + `<div class="credit">${IS_PLAYER ? 'Okey Oyuncu' : 'Okey Yönetici'} · Design: Ali Kıyak</div><div class="acts"><button class="btn go" id="mmClose">Kapat</button></div>`);
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); $(id).click(); });
+  $('mmClose').onclick = closeModal;
+}
+$('bMain').onclick = openMain;
+$('bOnChip').onclick = () => { ON.err = ''; openOnline(); };
 applyBg();
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && G && !G.over) closeModal(); });
 
