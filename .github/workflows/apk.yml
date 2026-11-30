@@ -24,12 +24,12 @@ jobs:
       - name: APK'ları derle
         run: cd android && gradle assembleRelease --no-daemon
       - run: |
-          cp android/app/build/outputs/apk/yonetici/release/app-yonetici-release.apk Okey-Yonetici-Ali-Kiyak.apk
+          cp android/app/build/outputs/apk/yonetici/release/app-yonetici-release.apk Okey.apk
           cp android/app/build/outputs/apk/oyuncu/release/app-oyuncu-release.apk Okey-Oyuncu.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Okey-Yonetici-Ali-Kiyak-Android
-          path: Okey-Yonetici-Ali-Kiyak.apk
+          name: Okey-Android
+          path: Okey.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Okey-Oyuncu-Android

@@ -1,7 +1,7 @@
 {
   "name": "okey",
-  "version": "1.8.1",
-  "description": "Okey - Design: Ali Kıyak",
+  "version": "1.8.2",
+  "description": "Okey - Okey Yöneticisi: Ali Kıyak",
   "main": "main.js",
   "author": "Ali Kıyak",
   "license": "UNLICENSED",
@@ -11,8 +11,8 @@
   },
   "build": {
     "appId": "com.alikiyak.okey",
-    "productName": "Okey Yonetici Ali Kiyak",
-    "copyright": "Design: Ali Kıyak",
+    "productName": "Okey",
+    "copyright": "Okey Yöneticisi: Ali Kıyak",
     "files": [
       "main.js",
       "main-oyuncu.js",
@@ -27,7 +27,7 @@
       "icon": "icon-512.png"
     },
     "portable": {
-      "artifactName": "Okey-Yonetici-Ali-Kiyak.exe"
+      "artifactName": "Okey.exe"
     }
   }
 }

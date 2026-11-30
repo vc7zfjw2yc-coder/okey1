@@ -844,7 +844,7 @@ $('bRules').onclick = () => openModal(`
 </ul>
 <p><b>Kumanda / klavye:</b> Ok tuşlarıyla ıstakada gez, taşın üstünde <b>OK</b> ile seç, başka bir yere gidip OK ile taşı. Istakanın üst sırasından yukarı çıkınca <b>Ortadan çek · Soldakini al · At · Bitir · Seri diz · Çift diz</b> sırası gelir. <b>Geri</b> tuşu seçimi bırakır.</p>
 <p><b>İpucu:</b> Taşları sürükleyerek ıstakada yerini değiştirebilirsin. "Seri diz" perleri, "Çift diz" çiftleri otomatik dizer.</p>
-<div class="credit">Design: Ali Kıyak</div>
+<div class="credit">Okey Yöneticisi: Ali Kıyak</div>
 <div class="acts"><button class="btn go" onclick="closeModal()">Tamam</button></div>`);
 $('bMenu').onclick = () => {
   openModal(`<h2>Menü</h2>
@@ -858,7 +858,7 @@ ${IS_PLAYER ? '' : `<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
 <div class="ptrow">Çifte bitiş <input type="number" inputmode="numeric" id="ptC" min="0" max="999" value="${CFG.pts.cift}"></div>
 <div class="ptrow">Okey atarak bitirince <select id="ptX"><option value="1">aynı puan (×1)</option><option value="2">2 katı (×2)</option><option value="3">3 katı (×3)</option><option value="4">4 katı (×4)</option></select></div>`}
 <p style="font-size:13px">iPhone'da internetsiz oynamak için: Safari'de paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
-<div class="credit">Design: Ali Kıyak</div>
+<div class="credit">Okey Yöneticisi: Ali Kıyak</div>
 <div class="acts">
 <button class="btn" id="mNew">Eli yeniden dağıt</button>
 <button class="btn go" id="mClose">Kapat</button></div>`);
@@ -913,7 +913,7 @@ function openLog(fromRound) {
 <h2 style="font-size:16px;margin-top:14px">Eller</h2>
 <div class="hist">${hist}</div>
 <div class="acts"><button class="btn" id="lNewGame">Yeni oyun başlat</button><button class="btn" id="lClear">Defteri sıfırla</button><button class="btn go" id="lClose">Kapat</button></div>
-<div class="credit">Design: Ali Kıyak</div>`);
+<div class="credit">Okey Yöneticisi: Ali Kıyak</div>`);
   document.querySelectorAll('[data-adj]').forEach(b => b.onclick = () => {
     const i = +b.dataset.adj, d = +b.dataset.d;
     addLog({ w: i, kind: 'manual', pts: d }); render(); openLog(logAfterRound);
@@ -1291,7 +1291,7 @@ ${st}<p class="onst">Online oyun için internet gerekir. Tek kişilik oyun inter
 <p class="onst">${me && me.type === 'pending' ? 'Oyun sürüyor, sonraki elde oyuna gireceksin.' : (ON.started ? 'Oyun sürüyor.' : 'Ev sahibinin oyunu başlatması bekleniyor…')}</p>
 <div class="acts"><button class="btn" id="oLeave">Odadan çık</button><button class="btn" id="oClose">Kapat</button></div>`;
   }
-  h += '<div class="credit">Design: Ali Kıyak</div>';
+  h += '<div class="credit">Okey Yöneticisi: Ali Kıyak</div>';
   openModal(h);
   if ($('oHost')) $('oHost').onclick = hostStart;
   if ($('oJoin')) $('oJoin').onclick = () => clientJoin($('oCode').value);
@@ -1325,7 +1325,7 @@ function openPlayers() {
     <button class="btn sm" id="pr${i}">Resmi kaldır</button></div>`).join('');
   openModal(`<h2>Oyuncular</h2><p style="font-size:13px">Resmi değiştirmek için yuvarlağa dokun. İlk satır sensin.</p>${rows}
 <div class="acts"><button class="btn" id="pDef">Varsayılana dön</button><button class="btn go" id="pOk">Kaydet</button></div>
-<div class="credit">Design: Ali Kıyak</div>`);
+<div class="credit">Okey Yöneticisi: Ali Kıyak</div>`);
   for (let i = 0; i < 4; i++) {
     $('pf' + i).onchange = async e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
@@ -1400,7 +1400,7 @@ function openMain() {
     ['rules', '❓', 'Kurallar', 'bRules']
   ].filter(x => !(IS_PLAYER && x[0] === 'log'));
   openModal('<h2>Menü</h2><div class="mgrid">' + items.map(x => `<button data-go="${x[3]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + '</div>'
-    + `<div class="credit">Design: Ali Kıyak</div><div class="acts"><button class="btn go" id="mmClose">Kapat</button></div>`);
+    + `<div class="credit">Okey Yöneticisi: Ali Kıyak</div><div class="acts"><button class="btn go" id="mmClose">Kapat</button></div>`);
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); $(id).click(); });
   $('mmClose').onclick = closeModal;
 }

@@ -1,4 +1,4 @@
-const C = 'okey-oyuncu-v12';
+const C = 'okey-oyuncu-v13';
 const F = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(F)));

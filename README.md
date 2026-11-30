@@ -13,4 +13,4 @@ Android/TV ve PC: Actions → en son "Android APK derle" / "PC exe derle" → Ar
 
 Oyuncu sürümü `index.html`'den üretilir: `python3 tools/oyuncu_uret.py`
 
-Design: Ali Kıyak
+Okey Yöneticisi: Ali Kıyak

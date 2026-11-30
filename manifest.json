@@ -1,6 +1,6 @@
 {
-  "name": "Okey Yönetici Ali Kıyak",
-  "short_name": "Okey Yönetici",
+  "name": "Okey",
+  "short_name": "Okey",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
