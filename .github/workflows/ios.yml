@@ -1,7 +1,7 @@
 name: iPhone IPA derle
 
+# GitHub Mac sunucusu bu hesapta açılmıyor; sadece elle başlatılır. iPhone için Codemagic kullan (codemagic.yaml).
 on:
-  push:
   workflow_dispatch:
 
 jobs:
