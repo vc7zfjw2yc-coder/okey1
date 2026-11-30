@@ -97,6 +97,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .hist .r .d{color:#7a6a4a;white-space:nowrap}
 .hist .r b.p{color:#1f7a3d;white-space:nowrap}
 .hist .r b.m{color:#b3261e;white-space:nowrap}
+.hist .r.me{background:#f1e2b8;font-weight:700;border-radius:6px}
+.trophy{text-align:center;padding:6px 0 2px}
+.trophy .av{width:84px;height:84px;font-size:36px;margin:0 auto 6px;border:3px solid #d9a520}
+.trophy h2{font-size:24px}
+#scores .tg{opacity:.7}
 .ptrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;font-size:14px}
 .ptrow input{width:72px;font-size:16px;padding:6px 8px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;text-align:right;font-family:inherit}
 .ptrow select{font-size:16px;padding:6px;border-radius:8px}
@@ -175,7 +180,16 @@ try {
   if (!localStorage.getItem('okey_log') && Array.isArray(s) && s.length === 4)
     s.forEach((v, i) => { if (+v) LOG.push({ t: Date.now(), w: i, kind: 'manual', pts: +v, note: 'Önceki skor' }); });
 } catch (e) {}
-function totals() { const t = [0, 0, 0, 0]; for (const e of LOG) if (e.w >= 0 && e.w < 4) t[e.w] += e.pts; return t; }
+if (typeof CFG.target !== 'number') CFG.target = 20;
+function matchStartIdx() { for (let i = LOG.length - 1; i >= 0; i--) if (LOG[i].kind === 'matchend') return i + 1; return 0; }
+function totals() { const t = [0, 0, 0, 0]; for (let k = matchStartIdx(); k < LOG.length; k++) { const e = LOG[k]; if (e.w >= 0 && e.w < 4) t[e.w] += e.pts; } return t; }
+function matchWinner(lastW) {
+  if (!(CFG.target > 0)) return -1;
+  const t = totals(); const mx = Math.max(...t);
+  if (mx < CFG.target) return -1;
+  if (lastW >= 0 && t[lastW] === mx) return lastW;
+  return t.indexOf(mx);
+}
 function addLog(e) { e.t = Date.now(); if (e.w >= 0) e.name = NAMES[e.w]; LOG.push(e); if (LOG.length > 2000) LOG.splice(0, LOG.length - 2000); save(); }
 function save() { try { localStorage.setItem('okey_log', JSON.stringify(LOG)); localStorage.setItem('okey_cfg', JSON.stringify(CFG)); } catch (e) {} }
 
@@ -443,8 +457,21 @@ function endRound(w, last, rest) {
     addLog({ w: -1, kind: 'draw', pts: 0 });
   }
   const tt = totals();
-  html += '<p>Skor: ' + NAMES.map((n, i) => esc(n) + ' <b>' + tt[i] + '</b>').join(' · ') + '</p>';
-  html += '<div class="acts"><button class="btn" id="mLog">Kayıt defteri</button><button class="btn go" id="mNext">Yeni el</button></div>';
+  const mw = matchWinner(w);
+  if (mw >= 0) {
+    const fin = tt.slice();
+    addLog({ w: mw, kind: 'matchend', pts: 0, target: CFG.target, final: fin });
+    const order = [0, 1, 2, 3].sort((a, b) => fin[b] - fin[a]);
+    html = '<div class="trophy">' + avHTML(mw) + '<h2>🏆 ' + (mw === 0 ? 'Oyunu kazandın!' : esc(NAMES[mw]) + ' oyunu kazandı!') + '</h2>'
+      + '<p>' + CFG.target + ' puana ilk ulaşan oldu.</p></div>'
+      + '<table class="lt">' + order.map((i, k) => '<tr' + (i === mw ? ' class="top"' : '') + '><td>' + (k + 1) + '.</td><td>' + avHTML(i) + '</td><td>' + esc(NAMES[i]) + '</td><td class="n"><b>' + fin[i] + '</b></td></tr>').join('') + '</table>'
+      + '<details><summary style="font-size:13px">Son el</summary>' + html + '</details>'
+      + '<p style="font-size:13px">Yeni oyunda puanlar sıfırdan başlar; bu oyun defterde kayıtlı kalır.</p>'
+      + '<div class="acts"><button class="btn" id="mLog">Kayıt defteri</button><button class="btn go" id="mNext">Yeni oyun</button></div>';
+  } else {
+    html += '<p>Skor: ' + NAMES.map((n, i) => esc(n) + ' <b>' + tt[i] + '</b>').join(' · ') + (CFG.target > 0 ? ' <span style="opacity:.7">(' + CFG.target + ' puanda biter)</span>' : '') + '</p>';
+    html += '<div class="acts"><button class="btn" id="mLog">Kayıt defteri</button><button class="btn go" id="mNext">Yeni el</button></div>';
+  }
   save(); render(); openModal(html);
   $('mNext').onclick = () => { closeModal(); newRound(); };
   $('mLog').onclick = () => openLog(true);
@@ -506,7 +533,7 @@ function render() {
   if (!G) return;
   $('me').innerHTML = avHTML(0);
   const tt = totals();
-  $('scores').innerHTML = NAMES.map((n, i) => esc(n) + ' <b>' + tt[i] + '</b>').join('');
+  $('scores').innerHTML = NAMES.map((n, i) => esc(n) + ' <b>' + tt[i] + '</b>').join('') + (CFG.target > 0 ? '<span class="tg">/ ' + CFG.target + '</span>' : '');
   for (const p of [1, 2, 3]) {
     const n = handCount(p);
     const o = $('o' + p);
@@ -654,6 +681,8 @@ $('bMenu').onclick = () => {
 <label>Rakip hızı
 <select id="cSpeed"><option value="1200">Yavaş</option><option value="750">Normal</option><option value="350">Hızlı</option></select></label>
 <h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
+<div class="ptrow">Oyun kaç puanda bitsin? <input type="number" inputmode="numeric" id="ptT" min="0" max="9999" value="${CFG.target}"></div>
+<p style="font-size:12px;margin:0 0 6px;color:#7a6a4a">0 yazarsan oyun hiç bitmez, puanlar birikir.</p>
 <div class="ptrow">Normal bitiş <input type="number" inputmode="numeric" id="ptN" min="0" max="999" value="${CFG.pts.normal}"></div>
 <div class="ptrow">Çifte bitiş <input type="number" inputmode="numeric" id="ptC" min="0" max="999" value="${CFG.pts.cift}"></div>
 <div class="ptrow">Okey atarak bitirince <select id="ptX"><option value="1">aynı puan (×1)</option><option value="2">2 katı (×2)</option><option value="3">3 katı (×3)</option><option value="4">4 katı (×4)</option></select></div>
@@ -670,13 +699,15 @@ $('bMenu').onclick = () => {
   $('ptN').onchange = e => { CFG.pts.normal = num(e.target, 2); e.target.value = CFG.pts.normal; save(); };
   $('ptC').onchange = e => { CFG.pts.cift = num(e.target, 4); e.target.value = CFG.pts.cift; save(); };
   $('ptX').onchange = e => { CFG.pts.okeyX = +e.target.value || 1; save(); };
+  $('ptT').onchange = e => { const v = Math.round(+e.target.value); CFG.target = isFinite(v) && v >= 0 ? Math.min(v, 9999) : 20; e.target.value = CFG.target; save(); render(); };
   $('mNew').onclick = () => { closeModal(); newRound(); };
-  $('mClose').onclick = () => { const a = $('ptN'), b = $('ptC'); if (a) CFG.pts.normal = num(a, 2); if (b) CFG.pts.cift = num(b, 4); save(); closeModal(); };
+  $('mClose').onclick = () => { const a = $('ptN'), b = $('ptC'), c = $('ptT'); if (a) CFG.pts.normal = num(a, 2); if (b) CFG.pts.cift = num(b, 4); if (c) CFG.target = num(c, 20); save(); render(); closeModal(); };
 };
 const MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 function fmtDate(t) { const d = new Date(t); const p = n => String(n).padStart(2, '0'); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 function kindText(e) {
   if (e.kind === 'draw') return 'El berabere';
+  if (e.kind === 'matchend') return e.w >= 0 ? '🏆 OYUNU KAZANDI' + (e.target ? ' (' + e.target + ' puan)' : '') : 'Oyun yarıda bırakıldı, yeni oyun';
   if (e.kind === 'manual') return e.note || (e.pts >= 0 ? 'Elle eklendi' : 'Elle düşüldü');
   return (e.kind === 'cift' ? 'Çifte bitti' : 'Normal bitti') + (e.okey ? ' · okey atarak' : '');
 }
@@ -684,34 +715,41 @@ let logAfterRound = false;
 function openLog(fromRound) {
   logAfterRound = !!fromRound;
   const tt = totals();
-  const st = [0, 1, 2, 3].map(i => ({ i, pts: tt[i], wins: 0, cift: 0, okey: 0 }));
+  const st = [0, 1, 2, 3].map(i => ({ i, pts: tt[i], wins: 0, cift: 0, okey: 0, games: 0 }));
+  let games = 0;
   let hands = 0;
   for (const e of LOG) {
     if (e.kind === 'normal' || e.kind === 'cift' || e.kind === 'draw') hands++;
+    if (e.kind === 'matchend') { if (e.w >= 0 && e.w < 4) { st[e.w].games++; games++; } continue; }
     if (e.w < 0 || e.w > 3 || e.kind === 'manual') continue;
     st[e.w].wins++; if (e.kind === 'cift') st[e.w].cift++; if (e.okey) st[e.w].okey++;
   }
-  const order = st.slice().sort((a, b) => b.pts - a.pts || b.wins - a.wins);
+  const order = st.slice().sort((a, b) => b.pts - a.pts || b.games - a.games || b.wins - a.wins);
   const lead = order[0].pts > 0 ? order[0].i : -1;
   const rows = order.map(r => `<tr class="${r.i === lead ? 'top' : ''}"><td>${avHTML(r.i)}</td><td>${r.i === lead ? '👑 ' : ''}${esc(NAMES[r.i])}</td>
-    <td class="n"><b>${r.pts}</b></td><td class="n">${r.wins}</td><td class="n">${r.cift}</td><td class="n">${r.okey}</td>
+    <td class="n"><b>${r.pts}</b></td><td class="n">${r.games}</td><td class="n">${r.wins}</td><td class="n">${r.cift}</td><td class="n">${r.okey}</td>
     <td class="n"><span class="pm"><button class="btn" data-adj="${r.i}" data-d="-1">−</button><button class="btn" data-adj="${r.i}" data-d="1">+</button></span></td></tr>`).join('');
   const hist = LOG.slice().reverse().slice(0, 300).map(e => {
     const who = e.w >= 0 ? esc(NAMES[e.w]) : '—';
-    const p = e.kind === 'draw' ? '<b>0</b>' : `<b class="${e.pts >= 0 ? 'p' : 'm'}">${e.pts >= 0 ? '+' : ''}${e.pts}</b>`;
-    return `<div class="r"><span class="d">${fmtDate(e.t)}</span><span style="flex:1">${who} · ${esc(kindText(e))}</span>${p}</div>`;
+    const p = (e.kind === 'draw' || e.kind === 'matchend') ? (e.final && e.w >= 0 ? '<b>' + e.final[e.w] + ' puan</b>' : '') : `<b class="${e.pts >= 0 ? 'p' : 'm'}">${e.pts >= 0 ? '+' : ''}${e.pts}</b>`;
+    return `<div class="r${e.kind === 'matchend' ? ' me' : ''}"><span class="d">${fmtDate(e.t)}</span><span style="flex:1">${who} · ${esc(kindText(e))}</span>${p}</div>`;
   }).join('') || '<p style="font-size:13px;color:#7a6a4a">Henüz el oynanmadı.</p>';
   openModal(`<h2>Kayıt Defteri</h2>
-<p style="font-size:13px;margin-top:0">Toplam ${hands} el oynandı.</p>
-<table class="lt"><tr><th></th><th>Oyuncu</th><th class="n">Puan</th><th class="n">Kazandı</th><th class="n">Çift</th><th class="n">Okeyle</th><th class="n">Düzelt</th></tr>${rows}</table>
+<p style="font-size:13px;margin-top:0">${CFG.target > 0 ? 'Oyun <b>' + CFG.target + ' puanda</b> bitiyor. ' : 'Oyun bitiş puanı yok. '}Puan = bu oyundaki puan · Oyun = kazandığı oyun sayısı · El = kazandığı el sayısı. Toplam ${hands} el, ${games} oyun.</p>
+<table class="lt"><tr><th></th><th>Oyuncu</th><th class="n">Puan</th><th class="n">Oyun</th><th class="n">El</th><th class="n">Çift</th><th class="n">Okeyle</th><th class="n">Düzelt</th></tr>${rows}</table>
 <h2 style="font-size:16px;margin-top:14px">Eller</h2>
 <div class="hist">${hist}</div>
-<div class="acts"><button class="btn" id="lClear">Defteri sıfırla</button><button class="btn go" id="lClose">Kapat</button></div>
+<div class="acts"><button class="btn" id="lNewGame">Yeni oyun başlat</button><button class="btn" id="lClear">Defteri sıfırla</button><button class="btn go" id="lClose">Kapat</button></div>
 <div class="credit">Design: Ali Kıyak</div>`);
   document.querySelectorAll('[data-adj]').forEach(b => b.onclick = () => {
     const i = +b.dataset.adj, d = +b.dataset.d;
     addLog({ w: i, kind: 'manual', pts: d }); render(); openLog(logAfterRound);
   });
+  let armedNG = false;
+  $('lNewGame').onclick = () => {
+    if (!armedNG) { armedNG = true; $('lNewGame').textContent = 'Puanlar sıfırlansın mı? Tekrar bas'; $('lNewGame').style.background = '#f2b8b5'; return; }
+    addLog({ w: -1, kind: 'matchend', pts: 0 }); render(); openLog(logAfterRound);
+  };
   let armed = false;
   $('lClear').onclick = () => {
     if (!armed) { armed = true; $('lClear').textContent = 'Emin misin? Tekrar bas'; $('lClear').style.background = '#f2b8b5'; return; }
