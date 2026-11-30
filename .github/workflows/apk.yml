@@ -1,0 +1,27 @@
+name: Android APK derle
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Oyun dosyalarını APK'ya kopyala
+        run: cp index.html manifest.json icon-180.png icon-512.png android/app/src/main/assets/
+      - name: APK derle
+        run: cd android && gradle assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk Okey.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Okey-Android
+          path: Okey.apk
