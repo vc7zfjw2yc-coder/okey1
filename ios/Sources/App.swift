@@ -6,27 +6,47 @@ import WebKit
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds)
-        window?.rootViewController = GameViewController()
-        window?.makeKeyAndVisible()
         return true
+    }
+
+    // Yeni iOS sürümleri sahne (UIScene) düzenini zorunlu tutuyor
+    func application(_ application: UIApplication,
+                     configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let cfg = UISceneConfiguration(name: "Default", sessionRole: connectingSceneSession.role)
+        cfg.delegateClass = SceneDelegate.self
+        return cfg
     }
 }
 
-class GameViewController: UIViewController, WKUIDelegate {
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+               options connectionOptions: UIScene.ConnectionOptions) {
+        guard let ws = scene as? UIWindowScene else { return }
+        let w = UIWindow(windowScene: ws)
+        w.rootViewController = GameViewController()
+        w.makeKeyAndVisible()
+        window = w
+    }
+}
+
+class GameViewController: UIViewController, WKUIDelegate, WKNavigationDelegate {
     private var web: WKWebView!
+    private let green = UIColor(red: 0.05, green: 0.23, blue: 0.16, alpha: 1)
 
     override func loadView() {
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         web = WKWebView(frame: .zero, configuration: cfg)
         web.uiDelegate = self
+        web.navigationDelegate = self
         web.isOpaque = false
-        web.backgroundColor = UIColor(red: 0.05, green: 0.23, blue: 0.16, alpha: 1)
+        web.backgroundColor = green
+        web.scrollView.backgroundColor = green
         web.scrollView.isScrollEnabled = false
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
@@ -37,7 +57,14 @@ class GameViewController: UIViewController, WKUIDelegate {
         super.viewDidLoad()
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "www") {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        } else {
+            web.loadHTMLString("<html><body style='background:#0d3b2a;color:#fff;font:20px -apple-system;padding:40px'>Oyun dosyası bulunamadı (www/index.html).</body></html>", baseURL: nil)
         }
+    }
+
+    // Web içeriği çökerse yeniden yükle
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.reload()
     }
 
     override var prefersStatusBarHidden: Bool { true }
