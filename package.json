@@ -1,6 +1,6 @@
 {
   "name": "okey",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Okey - Design: Ali Kıyak",
   "main": "main.js",
   "author": "Ali Kıyak",
@@ -11,7 +11,7 @@
   },
   "build": {
     "appId": "com.alikiyak.okey",
-    "productName": "Okey Yonetici",
+    "productName": "Okey Yonetici Ali Kiyak",
     "copyright": "Design: Ali Kıyak",
     "files": [
       "main.js",
@@ -27,7 +27,7 @@
       "icon": "icon-512.png"
     },
     "portable": {
-      "artifactName": "Okey-Yonetici.exe"
+      "artifactName": "Okey-Yonetici-Ali-Kiyak.exe"
     }
   }
 }

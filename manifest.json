@@ -1,6 +1,6 @@
 {
-  "name": "Okey",
-  "short_name": "Okey",
+  "name": "Okey Yönetici Ali Kıyak",
+  "short_name": "Okey Yönetici",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -8,7 +8,15 @@
   "background_color": "#0d3b2a",
   "theme_color": "#0d3b2a",
   "icons": [
-    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

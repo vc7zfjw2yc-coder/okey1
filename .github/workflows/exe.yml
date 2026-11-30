@@ -22,8 +22,8 @@ jobs:
         run: npx electron-builder --win portable --x64 --publish never --config electron-builder-oyuncu.json
       - uses: actions/upload-artifact@v4
         with:
-          name: Okey-Yonetici-PC
-          path: dist/Okey-Yonetici.exe
+          name: Okey-Yonetici-Ali-Kiyak-PC
+          path: dist/Okey-Yonetici-Ali-Kiyak.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Okey-Oyuncu-PC
