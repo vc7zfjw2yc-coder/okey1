@@ -16,12 +16,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Oyun dosyalarını APK'ya kopyala
-        run: cp index.html manifest.json icon-180.png icon-512.png android/app/src/main/assets/
-      - name: APK derle
+      - name: Oyun dosyalarını APK'lara kopyala
+        run: |
+          mkdir -p android/app/src/yonetici/assets android/app/src/oyuncu/assets
+          cp index.html manifest.json icon-180.png icon-512.png android/app/src/yonetici/assets/
+          cp oyuncu/index.html oyuncu/manifest.json oyuncu/icon-180.png oyuncu/icon-512.png android/app/src/oyuncu/assets/
+      - name: APK'ları derle
         run: cd android && gradle assembleRelease --no-daemon
-      - run: cp android/app/build/outputs/apk/release/app-release.apk Okey.apk
+      - run: |
+          cp android/app/build/outputs/apk/yonetici/release/app-yonetici-release.apk Okey-Yonetici.apk
+          cp android/app/build/outputs/apk/oyuncu/release/app-oyuncu-release.apk Okey-Oyuncu.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Okey-Android
-          path: Okey.apk
+          name: Okey-Yonetici-Android
+          path: Okey-Yonetici.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Okey-Oyuncu-Android
+          path: Okey-Oyuncu.apk

@@ -6,11 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Okey">
+<meta name="apple-mobile-web-app-title" content="Okey Yönetici">
 <meta name="theme-color" content="#0d3b2a">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Okey</title>
+<title>Okey Yönetici</title>
 <style>
 :root{--tw:40px;--th:55px;--sw:32px;--sh:44px}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -164,6 +164,7 @@ body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,bod
 
 <script>
 'use strict';
+const IS_PLAYER = window.OKEY_MODE === 'player';
 const COL = ['#d1372b', '#d39400', '#1d5fc4', '#1e1e1e'];
 const CN = ['Kırmızı', 'Sarı', 'Mavi', 'Siyah'];
 const DEF_NAMES = ['Sen', 'Zeynep', 'Mehmet', 'Ayşe'];
@@ -512,7 +513,7 @@ function showResult(d) {
   } else html += '<h2>El berabere</h2><p>Ortadaki taşlar bitti, kimse bitiremedi.</p>';
   const tt = d.totals, tg = d.target;
   const nextBtn = '<button class="btn go" id="mNext">' + (client ? 'Tamam' : (d.mw >= 0 ? 'Yeni oyun' : 'Yeni el')) + '</button>';
-  const logBtn = client ? '' : '<button class="btn" id="mLog">Kayıt defteri</button>';
+  const logBtn = (client || IS_PLAYER) ? '' : '<button class="btn" id="mLog">Kayıt defteri</button>';
   const waitTxt = client ? '<p class="onst">Ev sahibi yeni eli başlatınca oyun kendiliğinden devam eder.</p>' : '';
   if (d.mw >= 0) {
     const fin = d.final;
@@ -742,26 +743,28 @@ $('bMenu').onclick = () => {
 <label><input type="checkbox" id="cMark" ${CFG.mark ? 'checked' : ''}> Elimdeki okeyleri ★ ile işaretle</label>
 <label>Rakip hızı
 <select id="cSpeed"><option value="1200">Yavaş</option><option value="750">Normal</option><option value="350">Hızlı</option></select></label>
-<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
+${IS_PLAYER ? '' : `<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
 <div class="ptrow">Oyun kaç puanda bitsin? <input type="number" inputmode="numeric" id="ptT" min="0" max="9999" value="${CFG.target}"></div>
 <p style="font-size:12px;margin:0 0 6px;color:#7a6a4a">0 yazarsan oyun hiç bitmez, puanlar birikir.</p>
 <div class="ptrow">Normal bitiş <input type="number" inputmode="numeric" id="ptN" min="0" max="999" value="${CFG.pts.normal}"></div>
 <div class="ptrow">Çifte bitiş <input type="number" inputmode="numeric" id="ptC" min="0" max="999" value="${CFG.pts.cift}"></div>
-<div class="ptrow">Okey atarak bitirince <select id="ptX"><option value="1">aynı puan (×1)</option><option value="2">2 katı (×2)</option><option value="3">3 katı (×3)</option><option value="4">4 katı (×4)</option></select></div>
+<div class="ptrow">Okey atarak bitirince <select id="ptX"><option value="1">aynı puan (×1)</option><option value="2">2 katı (×2)</option><option value="3">3 katı (×3)</option><option value="4">4 katı (×4)</option></select></div>`}
 <p style="font-size:13px">iPhone'da internetsiz oynamak için: Safari'de paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
-<div class="credit">Okey · Design: Ali Kıyak</div>
+<div class="credit">${IS_PLAYER ? 'Okey Oyuncu' : 'Okey Yönetici'} · Design: Ali Kıyak</div>
 <div class="acts">
 <button class="btn" id="mNew">Eli yeniden dağıt</button>
 <button class="btn go" id="mClose">Kapat</button></div>`);
   $('cSpeed').value = String(CFG.speed);
   $('cMark').onchange = e => { CFG.mark = e.target.checked; save(); render(); };
   $('cSpeed').onchange = e => { CFG.speed = +e.target.value; save(); };
-  $('ptX').value = String(CFG.pts.okeyX);
   const num = (el, def) => { const v = Math.round(+el.value); return isFinite(v) && v >= 0 ? Math.min(v, 999) : def; };
+  if (!IS_PLAYER) {
+  $('ptX').value = String(CFG.pts.okeyX);
   $('ptN').onchange = e => { CFG.pts.normal = num(e.target, 2); e.target.value = CFG.pts.normal; save(); };
   $('ptC').onchange = e => { CFG.pts.cift = num(e.target, 4); e.target.value = CFG.pts.cift; save(); };
   $('ptX').onchange = e => { CFG.pts.okeyX = +e.target.value || 1; save(); };
   $('ptT').onchange = e => { const v = Math.round(+e.target.value); CFG.target = isFinite(v) && v >= 0 ? Math.min(v, 9999) : 20; e.target.value = CFG.target; save(); render(); };
+  }
   $('mNew').onclick = () => { closeModal(); newRound(); };
   $('mClose').onclick = () => { const a = $('ptN'), b = $('ptC'), c = $('ptT'); if (a) CFG.pts.normal = num(a, 2); if (b) CFG.pts.cift = num(b, 4); if (c) CFG.target = num(c, 20); save(); render(); closeModal(); };
 };
@@ -820,10 +823,11 @@ function openLog(fromRound) {
   $('lClose').onclick = () => { closeModal(); if (logAfterRound && G && G.over) newRound(); };
 }
 $('bLog').onclick = () => openLog(false);
+if (IS_PLAYER) { $('bLog').style.display = 'none'; document.title = 'Okey Oyuncu'; }
 /* ---------- Kumanda / klavye ---------- */
 const KB = { on: false, zone: 'rack', cur: 0, bi: 0, last: '' };
 const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['finish', 'bFinish', 'Bitir'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
-  ['online', 'bOnline'], ['log', 'bLog'], ['players', 'bPlayers'], ['menu', 'bMenu'], ['rules', 'bRules']];
+  ['online', 'bOnline'], ['log', 'bLog'], ['players', 'bPlayers'], ['menu', 'bMenu'], ['rules', 'bRules']].filter(b => !(IS_PLAYER && b[0] === 'log'));
 function modalOpen() { return $('modal').classList.contains('on'); }
 function kbAuto() {
   if (!KB.on || !G) return;
@@ -949,6 +953,7 @@ function hostConn(c) {
   c.on('data', m => {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'hello') {
+      if (ON.locked) { try { c.send({ type: 'locked' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
       const seat = SEAT_ORDER.find(s => ON.roster[s].type === 'ai' && !ON.conns[s]);
       if (seat == null) { try { c.send({ type: 'full' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
       c.seat = seat; ON.conns[seat] = c;
@@ -966,6 +971,13 @@ function hostConn(c) {
 }
 function cleanName(n, def) { n = (typeof n === 'string' ? n : '').trim().slice(0, 16); return n || def; }
 function cleanPic(p) { return (typeof p === 'string' && p.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : null; }
+function kickSeat(p) {
+  const c = ON.conns[p]; if (!c) return;
+  try { c.send({ type: 'kicked' }); } catch (e) {}
+  delete ON.conns[p];
+  setTimeout(() => { try { c.close(); } catch (e) {} }, 400);
+  ON.conns[p] = c; seatToAI(p);
+}
 function seatToAI(p) {
   const nm = ON.roster[p] ? ON.roster[p].name : NAMES[p];
   delete ON.conns[p]; delete lastSent[p];
@@ -1064,6 +1076,8 @@ function csend(m) { try { ON.conn.send(m); } catch (e) { if (G) G.busy = false; 
 function clientData(m) {
   if (!m || typeof m !== 'object') return;
   if (m.type === 'full') { leaveOnline(true); setErr('Oda dolu (4 kişi).'); openOnline(); return; }
+  if (m.type === 'locked') { leaveOnline(true); setErr('Oda kilitli, şu an kimse giremiyor.'); openOnline(); return; }
+  if (m.type === 'kicked') { leaveOnline(true); openModal('<h2>Odadan çıkarıldın</h2><p>Ev sahibi seni odadan çıkardı. Tek kişilik oyuna dönüldü.</p><div class="acts"><button class="btn go" id="kOk">Tamam</button></div>'); $('kOk').onclick = closeModal; return; }
   if (m.type === 'roster') {
     if (!Array.isArray(m.roster) || m.roster.length !== 4) return;
     ON.roster = m.roster.map((r, i) => ({ type: ['remote', 'ai', 'pending'].includes(r && r.type) ? r.type : 'ai', name: cleanName(r && r.name, 'Oyuncu ' + (i + 1)), pic: cleanPic(r && r.pic) }));
@@ -1121,7 +1135,7 @@ function leaveOnline(silent) {
   const was = ON.role;
   if (was === 'host') for (const c of Object.values(ON.conns)) { try { c.send({ type: 'bye' }); } catch (e) {} }
   const peer = ON.peer;
-  Object.assign(ON, { role: null, peer: null, conns: {}, conn: null, roster: null, code: '', mySeat: 0, started: false, totals: null, target: null, status: '', busy: false });
+  Object.assign(ON, { role: null, peer: null, conns: {}, conn: null, roster: null, code: '', mySeat: 0, started: false, totals: null, target: null, status: '', busy: false, locked: false });
   for (const k of Object.keys(lastSent)) delete lastSent[k];
   setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
   if (was === 'client') { G = null; newRound(); }
@@ -1141,15 +1155,17 @@ function seatRows() {
     if (r.type === 'pending') return 'Sonraki elde katılacak';
     return '🤖 Bilgisayar';
   };
-  return ON.roster.map((r, i) => `<div class="seat">${avRaw(r.name, r.pic)}<span>${esc(r.name)}</span><span class="tag">${tagOf(r, i)}</span></div>`).join('');
+  const kick = (r, i) => (ON.role === 'host' && i > 0 && (r.type === 'remote' || r.type === 'pending') && ON.conns[i]) ? `<button class="btn sm" data-kick="${i}">Çıkar</button>` : '';
+  return ON.roster.map((r, i) => `<div class="seat">${avRaw(r.name, r.pic)}<span>${esc(r.name)}</span><span class="tag">${tagOf(r, i)}</span>${kick(r, i)}</div>`).join('');
 }
 function openOnline() {
   ON.lobby = true;
   const st = (ON.status ? `<p class="onst">${esc(ON.status)}</p>` : '') + (ON.err ? `<p class="onst onerr">${esc(ON.err)}</p>` : '');
   let h = '<h2>Online oyna</h2>';
   if (!ON.role) {
-    h += `<p style="font-size:14px">Arkadaşlarınla internet üzerinden oyna. Boş kalan yerlere bilgisayar oturur. Adın ve resmin "Oyuncular" ekranından gelir.</p>
-<div class="acts" style="justify-content:flex-start"><button class="btn go" id="oHost" ${ON.busy ? 'disabled' : ''}>Oda kur</button></div>
+    h += IS_PLAYER ? `<p style="font-size:14px">Oda kodunu ev sahibinden al ve aşağıya yaz. Adın ve resmin "Oyuncular" ekranından gelir.</p>` : `<p style="font-size:14px">Arkadaşlarınla internet üzerinden oyna. Boş kalan yerlere bilgisayar oturur. Adın ve resmin "Oyuncular" ekranından gelir.</p>`;
+    h += `
+${IS_PLAYER ? '' : `<div class="acts" style="justify-content:flex-start"><button class="btn go" id="oHost" ${ON.busy ? 'disabled' : ''}>Oda kur</button></div>`}
 <h2 style="font-size:16px;margin-top:14px">Odaya katıl</h2>
 <div class="joinrow"><input type="text" id="oCode" maxlength="6" placeholder="KOD" autocomplete="off" autocapitalize="characters"><button class="btn go" id="oJoin" ${ON.busy ? 'disabled' : ''}>Katıl</button></div>
 ${st}<p class="onst">Online oyun için internet gerekir. Tek kişilik oyun internetsiz çalışmaya devam eder.</p>
@@ -1158,6 +1174,7 @@ ${st}<p class="onst">Online oyun için internet gerekir. Tek kişilik oyun inter
     h += `<p style="font-size:14px;margin-bottom:0">Bu kodu arkadaşlarına söyle. Onlar <b>Online → Odaya katıl</b> ile girecek:</p>
 <div class="code">${esc(ON.code)}</div>${seatRows()}${st}
 <p class="onst">${ON.started ? 'Oyun sürüyor. Yeni katılanlar sonraki elde oyuna girer.' : 'Herkes katılınca oyunu başlat. Boş yerlerde bilgisayar oynar.'}</p>
+<label style="font-size:14px"><input type="checkbox" id="oLock" ${ON.locked ? 'checked' : ''}> Odayı kilitle (yeni kimse giremesin)</label>
 <div class="acts"><button class="btn" id="oLeave">Online'dan çık</button>${ON.started ? '' : '<button class="btn go" id="oStart">Oyunu başlat</button>'}<button class="btn" id="oClose">Kapat</button></div>`;
   } else {
     const me = ON.roster && ON.roster[ON.mySeat];
@@ -1171,6 +1188,8 @@ ${st}<p class="onst">Online oyun için internet gerekir. Tek kişilik oyun inter
   if ($('oJoin')) $('oJoin').onclick = () => clientJoin($('oCode').value);
   if ($('oCode')) $('oCode').onkeydown = e => { if (e.key === 'Enter') clientJoin($('oCode').value); };
   if ($('oStart')) $('oStart').onclick = hostBegin;
+  if ($('oLock')) $('oLock').onchange = e => { ON.locked = e.target.checked; };
+  document.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => kickSeat(+b.dataset.kick));
   if ($('oLeave')) $('oLeave').onclick = () => { ON.err = ''; leaveOnline(false); openOnline(); };
   $('oClose').onclick = () => { ON.lobby = false; closeModal(); };
 }

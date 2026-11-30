@@ -9,8 +9,13 @@ android {
         applicationId = "com.alikiyak.okey"
         minSdk = 24
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.4.1"
+        versionCode = 8
+        versionName = "1.5"
+    }
+    flavorDimensions += "tip"
+    productFlavors {
+        create("yonetici") { dimension = "tip" }
+        create("oyuncu") { dimension = "tip"; applicationIdSuffix = ".oyuncu" }
     }
     signingConfigs {
         create("sabit") {

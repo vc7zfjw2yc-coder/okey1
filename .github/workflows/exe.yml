@@ -16,9 +16,15 @@ jobs:
           node-version: "20"
       - name: Paketleri kur
         run: npm install --no-audit --no-fund
-      - name: Okey.exe derle
+      - name: Okey Yönetici exe
         run: npx electron-builder --win portable --x64 --publish never
+      - name: Okey Oyuncu exe
+        run: npx electron-builder --win portable --x64 --publish never -c.productName="Okey Oyuncu" -c.appId=com.alikiyak.okey.oyuncu -c.extraMetadata.main=main-oyuncu.js -c.win.icon=oyuncu/icon-512.png -c.portable.artifactName=Okey-Oyuncu.exe -c.directories.output=dist-oyuncu
       - uses: actions/upload-artifact@v4
         with:
-          name: Okey-PC
-          path: dist/Okey.exe
+          name: Okey-Yonetici-PC
+          path: dist/Okey-Yonetici.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Okey-Oyuncu-PC
+          path: dist-oyuncu/Okey-Oyuncu.exe

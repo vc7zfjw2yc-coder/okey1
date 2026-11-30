@@ -1,6 +1,6 @@
 {
   "name": "okey",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Okey - Design: Ali Kıyak",
   "main": "main.js",
   "author": "Ali Kıyak",
@@ -11,10 +11,23 @@
   },
   "build": {
     "appId": "com.alikiyak.okey",
-    "productName": "Okey",
+    "productName": "Okey Yonetici",
     "copyright": "Design: Ali Kıyak",
-    "files": ["main.js", "index.html", "manifest.json", "icon-180.png", "icon-512.png"],
-    "win": { "target": "portable", "icon": "icon-512.png" },
-    "portable": { "artifactName": "Okey.exe" }
+    "files": [
+      "main.js",
+      "main-oyuncu.js",
+      "index.html",
+      "manifest.json",
+      "icon-180.png",
+      "icon-512.png",
+      "oyuncu/**"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon-512.png"
+    },
+    "portable": {
+      "artifactName": "Okey-Yonetici.exe"
+    }
   }
 }
