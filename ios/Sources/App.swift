@@ -34,13 +34,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-class GameViewController: UIViewController, WKUIDelegate, WKNavigationDelegate {
+class GameViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     private var web: WKWebView!
     private let green = UIColor(red: 0.05, green: 0.23, blue: 0.16, alpha: 1)
 
     override func loadView() {
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
+        cfg.userContentController.add(self, name: "okeyApp") // "Oyunu kapat" düğmesi
         web = WKWebView(frame: .zero, configuration: cfg)
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -59,6 +60,13 @@ class GameViewController: UIViewController, WKUIDelegate, WKNavigationDelegate {
             web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         } else {
             web.loadHTMLString("<html><body style='background:#0d3b2a;color:#fff;font:20px -apple-system;padding:40px'>Oyun dosyası bulunamadı (www/index.html).</body></html>", baseURL: nil)
+        }
+    }
+
+    // Oyundan gelen "kapat" isteği
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "okeyApp", (message.body as? String) == "exit" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { exit(0) }
         }
     }
 

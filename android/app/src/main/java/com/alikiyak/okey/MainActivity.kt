@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -32,6 +33,11 @@ class MainActivity : Activity() {
             mediaPlaybackRequiresUserGesture = false
         }
         web.webViewClient = WebViewClient()
+        // Oyundaki "Oyunu kapat" düğmesi için
+        web.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun exit() { runOnUiThread { finishAndRemoveTask() } }
+        }, "OkeyApp")
         web.webChromeClient = object : WebChromeClient() {
             // Oyuncu resmi seçmek için galeri
             override fun onShowFileChooser(

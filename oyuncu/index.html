@@ -160,6 +160,7 @@ body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,bod
     <div class="sp"></div>
     <button class="bb chip hid" id="bOnChip">● Online</button>
     <button class="bb main" id="bMain">☰ Menü</button>
+    <button class="bb main hid" id="bExit" title="Oyunu kapat">⏻</button>
     <span class="hid">
     <button class="bb" id="bRules">Kurallar</button>
     <button class="bb" id="bOnline">Online</button>
@@ -879,6 +880,7 @@ $('bRules').onclick = () => openModal(`
 <li><b>Bitirmek:</b> 14 taşını ıstakada perlere ayır (perlerin arasında boşluk bırak) ya da 7 çifti yan yana diz. Sonra 15. taşı <b>ortadaki desteye</b> sürükle (ya da taşı seçip desteye dokun). Dizilim yanlışsa hatalı taşlar kırmızı çerçeveyle gösterilir.</li>
 <li>Puan: normal bitiş 2, çift bitiş 4. Son taş olarak okeyi atarsan puan ikiye katlanır.</li>
 <li>Ortadaki taşlar biterse el berabere biter.</li>
+<li>Online odada ev sahibinin seçtiği arka plan herkeste görünür.</li>
 </ul>
 <p><b>Kumanda / klavye:</b> Ok tuşlarıyla ıstakada gez, taşın üstünde <b>OK</b> ile seç, başka bir yere gidip OK ile taşı. Istakanın üst sırasından yukarı çıkınca <b>Ortadan çek · Soldakini al · At · Bitir · Seri diz · Çift diz</b> sırası gelir. <b>Geri</b> tuşu seçimi bırakır.</p>
 <p><b>İpucu:</b> Taşları sürükleyerek ıstakada yerini değiştirebilirsin. "Seri diz" perleri, "Çift diz" çiftleri otomatik dizer.</p>
@@ -981,7 +983,7 @@ if (IS_PLAYER) { $('bLog').style.display = 'none'; document.title = 'Okey Oyuncu
 /* ---------- Kumanda / klavye ---------- */
 const KB = { on: false, zone: 'rack', cur: 0, bi: 0, last: '' };
 const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
-  ['online', 'bOnChip'], ['main', 'bMain']];
+  ['online', 'bOnChip'], ['main', 'bMain'], ['exit', 'bExit']];
 function barOk(i) { const el = $(BAR[i][1]); return el && el.offsetParent !== null; }
 function modalOpen() { return $('modal').classList.contains('on'); }
 function kbAuto() {
@@ -1114,7 +1116,7 @@ function hostConn(c) {
       if (seat == null) { try { c.send({ type: 'full' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
       c.seat = seat; ON.conns[seat] = c;
       ON.roster[seat] = { type: ON.started ? 'pending' : 'remote', name: cleanName(m.name, 'Oyuncu ' + seat), pic: cleanPic(m.pic) };
-      sendRoster(); render(); lobbyRefresh();
+      sendRoster(); sendBg(c); render(); lobbyRefresh();
       if (G) setMsg(ON.roster[seat].name + ' odaya katıldı' + (ON.started ? ' (sonraki elde oynayacak).' : '.'));
       return;
     }
@@ -1253,6 +1255,12 @@ function clientData(m) {
     ON.totals = m.d.totals; ON.target = m.d.target; if (G) { G.over = true; G.busy = false; render(); } showResult(m.d); return; }
   if (m.type === 'err') { if (G) G.busy = false; if (typeof m.msg === 'string') setMsg(m.msg.slice(0, 120)); return; }
   if (m.type === 'bye') { clientLost(); return; }
+  if (m.type === 'bg') {
+    const ok = typeof m.bg === 'string' && (m.bg === 'resim' || BGS.some(x => x.id === m.bg));
+    const img = (m.bg === 'resim' && typeof m.img === 'string' && m.img.length < 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(m.img)) ? m.img : null;
+    HOSTBG = ok && (m.bg !== 'resim' || img) ? { bg: m.bg, img } : null;
+    applyBg(); return;
+  }
 }
 function applyState(st) {
   const fresh = !G || !G.online || G.roundId !== st.round;
@@ -1293,6 +1301,7 @@ function leaveOnline(silent) {
   const peer = ON.peer;
   Object.assign(ON, { role: null, peer: null, conns: {}, conn: null, roster: null, code: '', mySeat: 0, started: false, totals: null, target: null, status: '', busy: false, locked: false });
   for (const k of Object.keys(lastSent)) delete lastSent[k];
+  HOSTBG = null; applyBg();
   setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
   if (was === 'client') { G = null; newRound(); }
   else if (was === 'host' && G) { render(); if (!G.over && G.turn !== 0) { clearTimeout(aiTimer); aiTimer = setTimeout(aiTurn, CFG.speed); } }
@@ -1400,11 +1409,37 @@ const BGS = [
 let BGIMG = null;
 try { const b = localStorage.getItem('okey_bgimg'); if (b && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(b)) BGIMG = b; } catch (e) {}
 if (typeof CFG.bg !== 'string') CFG.bg = 'yesil';
+let HOSTBG = null; // misafirde: ev sahibinin arka planı
 function applyBg() {
   const app = $('app');
-  if (CFG.bg === 'resim' && BGIMG) app.style.background = 'linear-gradient(rgba(0,0,0,.30),rgba(0,0,0,.30)),url(' + BGIMG + ') center/cover no-repeat,#0d3b2a';
-  else { const t = BGS.find(x => x.id === CFG.bg) || BGS[0]; app.style.background = t.css; }
+  const useHost = ON.role === 'client' && HOSTBG;
+  const bg = useHost ? HOSTBG.bg : CFG.bg, img = useHost ? HOSTBG.img : BGIMG;
+  if (bg === 'resim' && img) app.style.background = 'linear-gradient(rgba(0,0,0,.30),rgba(0,0,0,.30)),url(' + img + ') center/cover no-repeat,#0d3b2a';
+  else { const t = BGS.find(x => x.id === bg) || BGS[0]; app.style.background = t.css; }
 }
+/* Ev sahibi: arka planı odadaki herkese gönder (resim küçültülerek) */
+function shrinkDataUrl(d, M, q) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, M / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = rej; img.src = d;
+  });
+}
+async function sendBg(target) {
+  if (ON.role !== 'host') return;
+  let pl = { type: 'bg', bg: CFG.bg };
+  if (CFG.bg === 'resim' && BGIMG) {
+    try { let im = await shrinkDataUrl(BGIMG, 960, 0.6); if (im.length > 200000) im = await shrinkDataUrl(BGIMG, 640, 0.5); pl.img = im; }
+    catch (e) { pl = { type: 'bg', bg: 'yesil' }; }
+  }
+  const list = target ? [target] : Object.values(ON.conns);
+  for (const c of list) { try { c.send(pl); } catch (e) {} }
+}
+function bgChanged() { applyBg(); if (ON.role === 'host') sendBg(); }
 function resizeBg(file) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file); const img = new Image();
@@ -1421,21 +1456,23 @@ function resizeBg(file) {
 function openBg() {
   const sw = BGS.map(t => `<button data-bg="${t.id}" class="${CFG.bg === t.id ? 'on' : ''}" style="background:${t.css}">${t.name}</button>`).join('')
     + (BGIMG ? `<button data-bg="resim" class="${CFG.bg === 'resim' ? 'on' : ''}" style="background:url(${BGIMG}) center/cover">Kendi resmin</button>` : '');
-  openModal(`<h2>Arka plan</h2><p style="font-size:13px;margin-top:0">Bir renge dokun ya da kendi fotoğrafını seç.</p>
+  const onNote = ON.role === 'host' ? '<p class="onst">Online odadasın: seçtiğin arka plan odadaki herkeste görünür.</p>'
+    : ON.role === 'client' ? '<p class="onst">Online odada ev sahibinin arka planı görünüyor. Burada seçtiğin, odadan çıkınca geçerli olur.</p>' : '';
+  openModal(`<h2>Arka plan</h2><p style="font-size:13px;margin-top:0">Bir renge dokun ya da kendi fotoğrafını seç.</p>${onNote}
 <div class="bgs">${sw}</div>
 <input type="file" id="bgFile" accept="image/*" style="display:none">
 <div class="acts" style="justify-content:flex-start"><label for="bgFile" class="btn" tabindex="0" style="display:inline-block">Kendi resmini seç</label>${BGIMG ? '<button class="btn" id="bgDel">Resmi kaldır</button>' : ''}</div>
 <div class="acts"><button class="btn go" id="bgOk">Tamam</button></div>`);
-  document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { CFG.bg = b.dataset.bg; save(); applyBg(); openBg(); });
+  document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { CFG.bg = b.dataset.bg; save(); bgChanged(); openBg(); });
   $('bgFile').onchange = async e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     try {
       const d = await resizeBg(f);
       try { localStorage.setItem('okey_bgimg', d); } catch (err) { alertMsg('Resim çok büyük, kaydedilemedi.'); }
-      BGIMG = d; CFG.bg = 'resim'; save(); applyBg(); openBg();
+      BGIMG = d; CFG.bg = 'resim'; save(); bgChanged(); openBg();
     } catch (err) { alertMsg('Resim açılamadı.'); }
   };
-  if ($('bgDel')) $('bgDel').onclick = () => { BGIMG = null; try { localStorage.removeItem('okey_bgimg'); } catch (e) {} if (CFG.bg === 'resim') CFG.bg = 'yesil'; save(); applyBg(); openBg(); };
+  if ($('bgDel')) $('bgDel').onclick = () => { BGIMG = null; try { localStorage.removeItem('okey_bgimg'); } catch (e) {} if (CFG.bg === 'resim') CFG.bg = 'yesil'; save(); bgChanged(); openBg(); };
   $('bgOk').onclick = closeModal;
 }
 $('bBg').onclick = openBg;
@@ -1446,14 +1483,36 @@ function openMain() {
     ['bg', '🎨', 'Arka plan', 'bBg'],
     ['log', '📒', 'Kayıt defteri', 'bLog'],
     ['menu', '⚙️', IS_PLAYER ? 'Ayarlar' : 'Ayarlar ve puanlar', 'bMenu'],
-    ['rules', '❓', 'Kurallar', 'bRules']
-  ].filter(x => !(IS_PLAYER && x[0] === 'log'));
+    ['rules', '❓', 'Kurallar', 'bRules'],
+    ['exit', '⏻', 'Oyunu kapat', 'bExit']
+  ].filter(x => !(IS_PLAYER && x[0] === 'log') && !(x[0] === 'exit' && !exitAvailable()));
   openModal('<h2>Menü</h2><div class="mgrid">' + items.map(x => `<button data-go="${x[3]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + '</div>'
     + `<div class="credit">Okey Yöneticisi: Ali Kıyak</div><div class="acts"><button class="btn go" id="mmClose">Kapat</button></div>`);
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; closeModal(); $(id).click(); });
   $('mmClose').onclick = closeModal;
 }
 $('bMain').onclick = openMain;
+/* ---------- Kapatma ---------- */
+function exitAvailable() {
+  return !!(window.OkeyApp && window.OkeyApp.exit) || /Electron/.test(navigator.userAgent)
+    || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.okeyApp);
+}
+function doExit() {
+  if (ON.role) leaveOnline(true);
+  save();
+  setTimeout(() => {
+    try { if (window.OkeyApp && window.OkeyApp.exit) { window.OkeyApp.exit(); return; } } catch (e) {}
+    try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.okeyApp) { window.webkit.messageHandlers.okeyApp.postMessage('exit'); return; } } catch (e) {}
+    try { window.close(); } catch (e) {}
+  }, 400);
+}
+function openExit() {
+  openModal(`<h2>Oyunu kapat</h2><p>${ON.role ? 'Online odadan da çıkılacak. ' : ''}Oyun kapatılsın mı? Puanların, defterin ve ayarların kayıtlı kalır.</p>
+<div class="acts"><button class="btn" id="xNo">Vazgeç</button><button class="btn go" id="xYes">Kapat</button></div>`);
+  $('xNo').onclick = closeModal; $('xYes').onclick = () => { closeModal(); doExit(); };
+}
+$('bExit').onclick = openExit;
+if (exitAvailable()) $('bExit').classList.remove('hid');
 $('bOnChip').onclick = () => { ON.err = ''; openOnline(); };
 applyBg();
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && G && !G.over) closeModal(); });
