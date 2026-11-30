@@ -186,9 +186,16 @@ function rosterAt(i) { if (!ON.role || !ON.roster) return null; return ON.roster
 function pname(i) { const r = rosterAt(i); return r ? r.name : NAMES[i]; }
 function ppic(i) { const r = rosterAt(i); return r ? r.pic : PICS[i]; }
 function avRaw(name, pic) {
-  if (pic && /^data:image\//.test(pic)) return '<div class="av" style="background-image:url(' + pic + ')"></div>';
+  if (pic && typeof pic === 'string' && pic.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(pic)) return '<div class="av" style="background-image:url(' + pic + ')"></div>';
   return '<div class="av">' + esc((name || '?').charAt(0).toUpperCase()) + '</div>';
 }
+function sanTile(t) {
+  t = t || {}; const f = !!t.f;
+  return { id: Math.floor(+t.id) || 0, c: f ? -1 : Math.min(3, Math.max(0, Math.floor(+t.c) || 0)), n: f ? 0 : Math.min(13, Math.max(1, Math.floor(+t.n) || 1)), f };
+}
+const sanArr = a => Array.isArray(a) ? a.slice(0, 120).map(sanTile) : [];
+const sanNum = (x, d) => { x = Number(x); return isFinite(x) ? x : (d || 0); };
+const sanSeat = x => { x = Math.floor(+x); return x >= 0 && x < 4 ? x : -1; };
 function avHTML(i) { return avRaw(pname(i), ppic(i)); }
 function avP(i) { return avRaw(NAMES[i], PICS[i]); }
 if (!CFG.pts || typeof CFG.pts !== 'object') CFG.pts = {};
@@ -572,6 +579,7 @@ function arrangePairs() {
 
 /* ---------- Görünüm ---------- */
 function tileHTML(t, small, extra) {
+  t = sanTile(t);
   let cls = 'tile' + (small ? ' s' : '') + (extra ? ' ' + extra : '');
   if (t.f) return '<div class="' + cls + ' fake">✤</div>';
   const star = (!small && CFG.mark && isWild(t)) ? '<span class="star">★</span>' : '';
@@ -957,7 +965,7 @@ function hostConn(c) {
   c.on('error', () => {});
 }
 function cleanName(n, def) { n = (typeof n === 'string' ? n : '').trim().slice(0, 16); return n || def; }
-function cleanPic(p) { return (typeof p === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(p) && p.length < 200000) ? p : null; }
+function cleanPic(p) { return (typeof p === 'string' && p.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : null; }
 function seatToAI(p) {
   const nm = ON.roster[p] ? ON.roster[p].name : NAMES[p];
   delete ON.conns[p]; delete lastSent[p];
@@ -1056,10 +1064,24 @@ function csend(m) { try { ON.conn.send(m); } catch (e) { if (G) G.busy = false; 
 function clientData(m) {
   if (!m || typeof m !== 'object') return;
   if (m.type === 'full') { leaveOnline(true); setErr('Oda dolu (4 kişi).'); openOnline(); return; }
-  if (m.type === 'roster') { ON.roster = m.roster; ON.mySeat = m.seat; ON.started = m.started; if (G) render(); lobbyRefresh(); return; }
-  if (m.type === 'state') { applyState(m.st); return; }
-  if (m.type === 'result') { ON.totals = m.d.totals; ON.target = m.d.target; if (G) { G.over = true; G.busy = false; render(); } showResult(m.d); return; }
-  if (m.type === 'err') { if (G) G.busy = false; if (m.msg) setMsg(m.msg); return; }
+  if (m.type === 'roster') {
+    if (!Array.isArray(m.roster) || m.roster.length !== 4) return;
+    ON.roster = m.roster.map((r, i) => ({ type: ['remote', 'ai', 'pending'].includes(r && r.type) ? r.type : 'ai', name: cleanName(r && r.name, 'Oyuncu ' + (i + 1)), pic: cleanPic(r && r.pic) }));
+    ON.mySeat = Math.max(0, sanSeat(m.seat)); ON.started = !!m.started; if (G) render(); lobbyRefresh(); return; }
+  if (m.type === 'state') { const st = m.st || {};
+    applyState({ round: String(st.round), ind: sanTile(st.ind), okey: { c: sanTile(st.okey).c, n: sanTile(st.okey).n }, pile: Math.max(0, Math.min(106, Math.floor(sanNum(st.pile)))),
+      turn: Math.max(0, sanSeat(st.turn)), phase: st.phase === 'draw' ? 'draw' : 'discard', over: !!st.over,
+      counts: (Array.isArray(st.counts) ? st.counts : [0, 0, 0, 0]).slice(0, 4).map(n => Math.max(0, Math.min(15, Math.floor(sanNum(n))))),
+      disc: (Array.isArray(st.disc) ? st.disc : [[], [], [], []]).slice(0, 4).map(sanArr), mine: sanArr(st.mine).slice(0, 15),
+      totals: (Array.isArray(st.totals) ? st.totals : [0, 0, 0, 0]).slice(0, 4).map(x => sanNum(x)), target: sanNum(st.target), lastThrow: sanNum(st.lastThrow, -1) });
+    return; }
+  if (m.type === 'result') { const r = m.d || {};
+    m.d = { w: sanSeat(r.w), mw: sanSeat(r.mw), last: r.last ? sanTile(r.last) : null, rest: r.rest ? sanArr(r.rest).slice(0, 14) : null, pairs: !!r.pairs, okeyAt: !!r.okeyAt,
+      pts: sanNum(r.pts), final: Array.isArray(r.final) ? r.final.slice(0, 4).map(x => sanNum(x)) : null, totals: (Array.isArray(r.totals) ? r.totals : [0, 0, 0, 0]).slice(0, 4).map(x => sanNum(x)), target: sanNum(r.target) };
+    if (m.d.w >= 0 && (!m.d.last || !m.d.rest)) m.d.w = -1;
+    if (m.d.mw >= 0 && !m.d.final) m.d.mw = -1;
+    ON.totals = m.d.totals; ON.target = m.d.target; if (G) { G.over = true; G.busy = false; render(); } showResult(m.d); return; }
+  if (m.type === 'err') { if (G) G.busy = false; if (typeof m.msg === 'string') setMsg(m.msg.slice(0, 120)); return; }
   if (m.type === 'bye') { clientLost(); return; }
 }
 function applyState(st) {
