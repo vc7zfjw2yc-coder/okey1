@@ -246,6 +246,7 @@ try {
     s.forEach((v, i) => { if (+v) LOG.push({ t: Date.now(), w: i, kind: 'manual', pts: +v, note: 'Önceki skor' }); });
 } catch (e) {}
 if (typeof CFG.target !== 'number') CFG.target = 20;
+if (CFG.players !== 2) CFG.players = 4;
 function matchStartIdx() { for (let i = LOG.length - 1; i >= 0; i--) if (LOG[i].kind === 'matchend') return i + 1; return 0; }
 function totals() { const t = [0, 0, 0, 0]; for (let k = matchStartIdx(); k < LOG.length; k++) { const e = LOG[k]; if (e.w >= 0 && e.w < 4) t[e.w] += e.pts; } return t; }
 function matchWinner(lastW) {
@@ -264,6 +265,12 @@ let aiTimer = null;
 /* ---------- Taşlar ---------- */
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function isWild(t) { return !t.f && t.c === G.okey.c && t.n === G.okey.n; }
+/* Oyuncu sayısı: 2 kişide sen (0) ve karşındaki (2) oynar */
+function seatsFor(np) { return np === 2 ? [0, 2] : [0, 1, 2, 3]; }
+function seats() { return seatsFor(G && G.np === 2 ? 2 : 4); }
+function nextSeat(p) { const s = seats(); return s[(s.indexOf(p) + 1) % s.length]; }
+function prevSeat(p) { const s = seats(); return s[(s.indexOf(p) - 1 + s.length) % s.length]; }
+function isActive(p) { return seats().includes(p); }
 function eff(t) { if (t.f) return { c: G.okey.c, n: G.okey.n }; if (isWild(t)) return { j: true }; return { c: t.c, n: t.n }; }
 
 /* ---------- Çözücü: kaç taş pere girebiliyor ---------- */
@@ -420,7 +427,7 @@ function aiTurn() {
   if (!G || G.over || G.turn === 0 || seatType(G.turn) !== 'ai') return;
   const p = G.turn; const h = G.hands[p];
   if (G.phase === 'draw') {
-    const prev = (p + 3) % 4; const ld = G.disc[prev]; const top = ld[ld.length - 1];
+    const prev = prevSeat(p); const ld = G.disc[prev]; const top = ld[ld.length - 1];
     let took = false;
     if (top) {
       const d = bestDiscard(h.concat([top]), top.id);
@@ -457,12 +464,13 @@ function newRound() {
   deck.push({ id: id++, c: -1, n: 0, f: true }); deck.push({ id: id++, c: -1, n: 0, f: true });
   shuffle(deck);
   const ii = deck.findIndex(t => !t.f); const ind = deck.splice(ii, 1)[0];
-  const dealer = (G && G.nextDealer != null) ? G.nextDealer : Math.floor(Math.random() * 4);
+  const np = CFG.players === 2 ? 2 : 4, sl = seatsFor(np);
+  const dealer = (G && G.nextDealer != null && sl.includes(G.nextDealer)) ? G.nextDealer : sl[Math.floor(Math.random() * sl.length)];
   const hands = [[], [], [], []];
-  for (let p = 0; p < 4; p++) { const k = p === dealer ? 15 : 14; for (let i = 0; i < k; i++) hands[p].push(deck.pop()); }
+  for (const p of sl) { const k = p === dealer ? 15 : 14; for (let i = 0; i < k; i++) hands[p].push(deck.pop()); }
   G = { ind, okey: { c: ind.c, n: ind.n === 13 ? 1 : ind.n + 1 }, dealer, hands, pile: deck, disc: [[], [], [], []],
         turn: dealer, phase: 'discard', rack: new Array(SLOTS).fill(null), sel: null, newId: null, over: false,
-        nextDealer: (dealer + 1) % 4, lastThrow: null, roundId: Date.now() + Math.random() };
+        nextDealer: sl[(sl.indexOf(dealer) + 1) % sl.length], np, lastThrow: null, roundId: Date.now() + Math.random() };
   placeGroups(groupByColor(hands[0]));
   hands[0] = null;
   render();
@@ -470,12 +478,12 @@ function newRound() {
   else setMsg('15 taşın var, sen başlıyorsun: bir taş at.');
 }
 function nextTurn() {
-  G.turn = (G.turn + 1) % 4; G.phase = 'draw';
+  G.turn = nextSeat(G.turn); G.phase = 'draw';
   if (!G.pile.length && G.turn !== 0) { render(); endRound(-1); return; }
   render();
   if (G.turn !== 0) { if (seatType(G.turn) === 'ai') aiTimer = setTimeout(aiTurn, CFG.speed); else setMsg('Sıra ' + pname(G.turn) + '\'da…'); }
   else setMsg(G.pile.length ? 'Sıra sende: ortadan çek ya da soldaki taşı al.' : 'Ortada taş kalmadı: soldaki taşı al ya da el berabere biter.');
-  if (G.turn === 0 && !G.pile.length && !G.disc[3].length) endRound(-1);
+  if (G.turn === 0 && !G.pile.length && !G.disc[prevSeat(0)].length) endRound(-1);
 }
 function hand0() { return G.rack.filter(Boolean); }
 function handCount(p) { return p === 0 ? hand0().length : G.hands[p].length; }
@@ -491,7 +499,7 @@ function humanDraw(src, slot) {
   if (ON.role === 'client') { if (G.busy) return; G.busy = true; ON.pendingSlot = slot; csend({ type: 'draw', src }); return; }
   let t;
   if (src === 'pile') { if (!G.pile.length) return; t = G.pile.pop(); }
-  else { const ld = G.disc[3]; if (!ld.length) return; t = ld.pop(); }
+  else { const ld = G.disc[prevSeat(0)]; if (!ld.length) return; t = ld.pop(); }
   if (slot == null || slot < 0 || G.rack[slot]) slot = firstEmpty();
   G.rack[slot] = t; G.newId = t.id; G.phase = 'discard'; G.sel = null;
   render(); setMsg('Bir taş at: sağ alttaki kutuya sürükle ya da seçip "At"a bas.');
@@ -617,7 +625,7 @@ function showResult(d) {
   const waitTxt = client ? '<p class="onst">Ev sahibi yeni eli başlatınca oyun kendiliğinden devam eder.</p>' : '';
   if (d.mw >= 0) {
     const fin = d.final;
-    const order = [0, 1, 2, 3].sort((a, b) => fin[b] - fin[a]);
+    const order = seats().slice().sort((a, b) => fin[b] - fin[a]);
     html = '<div class="trophy">' + avHTML(d.mw) + '<h2>🏆 ' + (d.mw === 0 ? 'Oyunu kazandın!' : esc(pname(d.mw)) + ' oyunu kazandı!') + '</h2>'
       + '<p>' + tg + ' puana ilk ulaşan oldu.</p></div>'
       + '<table class="lt">' + order.map((i, k) => '<tr' + (i === d.mw ? ' class="top"' : '') + '><td>' + (k + 1) + '.</td><td>' + avHTML(i) + '</td><td>' + esc(pname(i)) + '</td><td class="n"><b>' + fin[i] + '</b></td></tr>').join('') + '</table>'
@@ -625,7 +633,7 @@ function showResult(d) {
       + (client ? '' : '<p style="font-size:13px">Yeni oyunda puanlar sıfırdan başlar; bu oyun defterde kayıtlı kalır.</p>')
       + waitTxt + '<div class="acts">' + logBtn + nextBtn + '</div>';
   } else {
-    html += '<p>Skor: ' + [0, 1, 2, 3].map(i => esc(pname(i)) + ' <b>' + tt[i] + '</b>').join(' · ') + (tg > 0 ? ' <span style="opacity:.7">(' + tg + ' puanda biter)</span>' : '') + '</p>';
+    html += '<p>Skor: ' + seats().map(i => esc(pname(i)) + ' <b>' + tt[i] + '</b>').join(' · ') + (tg > 0 ? ' <span style="opacity:.7">(' + tg + ' puanda biter)</span>' : '') + '</p>';
     html += waitTxt + '<div class="acts">' + logBtn + nextBtn + '</div>';
   }
   ON.lobby = false;
@@ -700,12 +708,14 @@ function render() {
   for (const p of [1, 2, 3]) {
     const n = handCount(p);
     const o = $('o' + p);
+    o.style.visibility = isActive(p) ? '' : 'hidden';
     o.className = 'opp' + (G.turn === p && !G.over ? ' turn' : '');
     o.innerHTML = avHTML(p) + '<div class="oi"><div class="nm">' + esc(pname(p)) + '</div><div class="ct"><b>' + tt[p] + '</b> puan · ' + n + ' taş</div></div>';
   }
   const labels = ['At', '', '', 'Al'];
   for (let p = 0; p < 4; p++) {
-    const d = $('d' + p); const pile = G.disc[p]; const top = pile[pile.length - 1];
+    const d = $('d' + p); const pile = p === 3 ? G.disc[prevSeat(0)] : G.disc[p]; const top = pile[pile.length - 1];
+    d.style.visibility = (G.np === 2 && (p === 1 || p === 2)) ? 'hidden' : '';
     d.innerHTML = (top ? tileHTML(top, true) : '') + '<div class="lbl">' + labels[p] + '</div>';
     d.classList.toggle('can', !G.over && G.turn === 0 && ((p === 3 && G.phase === 'draw' && !!top) || (p === 0 && G.phase === 'discard')));
   }
@@ -751,7 +761,7 @@ function canStart(d) {
   if (!G || G.over) return false;
   if (d.src === 'rack') return !!G.rack[d.slot];
   if (d.src === 'pile') return G.turn === 0 && G.phase === 'draw' && G.pile.length > 0;
-  if (d.src === 'left') return G.turn === 0 && G.phase === 'draw' && G.disc[3].length > 0;
+  if (d.src === 'left') return G.turn === 0 && G.phase === 'draw' && G.disc[prevSeat(0)].length > 0;
   return false;
 }
 function setOver(el) { if (overEl === el) return; if (overEl) overEl.classList.remove('over'); overEl = el; if (el) el.classList.add('over'); }
@@ -788,7 +798,7 @@ document.addEventListener('pointermove', e => {
     if (!canStart(drag)) { drag = null; return; }
     let t;
     if (drag.src === 'rack') t = G.rack[drag.slot];
-    else if (drag.src === 'left') t = G.disc[3][G.disc[3].length - 1];
+    else if (drag.src === 'left') { const lp = G.disc[prevSeat(0)]; t = lp[lp.length - 1]; }
     const tmp = document.createElement('div');
     tmp.innerHTML = t ? tileHTML(t, false) : '<div class="tile" style="background:repeating-linear-gradient(0deg,#efe4c8 0 5px,#cdbb94 5px 6px)"></div>';
     drag.ghost = tmp.firstChild; drag.ghost.classList.add('ghost'); document.body.appendChild(drag.ghost);
@@ -876,6 +886,9 @@ $('bRules').onclick = () => openModal(`
 $('bMenu').onclick = () => {
   openModal(`<h2>Menü</h2>
 <label><input type="checkbox" id="cMark" ${CFG.mark ? 'checked' : ''}> Elimdeki okeyleri ★ ile işaretle</label>
+<label>Oyuncu sayısı
+<select id="cPlayers" ${ON.role ? 'disabled' : ''}><option value="4">4 kişi</option><option value="2">2 kişi (karşılıklı)</option></select></label>
+<p style="font-size:12px;margin:0 0 6px;color:#7a6a4a">${ON.role ? 'Online odadayken değiştirilemez.' : 'Değiştirince yeni el başlar.'}</p>
 <label>Rakip hızı
 <select id="cSpeed"><option value="1200">Yavaş</option><option value="750">Normal</option><option value="350">Hızlı</option></select></label>
 ${IS_PLAYER ? '' : `<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
@@ -890,6 +903,11 @@ ${IS_PLAYER ? '' : `<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
 <button class="btn" id="mNew">Eli yeniden dağıt</button>
 <button class="btn go" id="mClose">Kapat</button></div>`);
   $('cSpeed').value = String(CFG.speed);
+  $('cPlayers').value = String(CFG.players);
+  $('cPlayers').onchange = e => {
+    CFG.players = +e.target.value === 2 ? 2 : 4; save();
+    if (!ON.role && G && !G.over) { closeModal(); newRound(); setMsg(CFG.players === 2 ? '2 kişilik yeni el başladı.' : '4 kişilik yeni el başladı.'); }
+  };
   $('cMark').onchange = e => { CFG.mark = e.target.checked; save(); render(); };
   $('cSpeed').onchange = e => { CFG.speed = +e.target.value; save(); };
   const num = (el, def) => { const v = Math.round(+el.value); return isFinite(v) && v >= 0 ? Math.min(v, 999) : def; };
@@ -1049,6 +1067,7 @@ document.addEventListener('pointerdown', () => { if (KB.on) { KB.on = false; doc
 /* ---------- Online (PeerJS, doğrudan bağlantı) ---------- */
 const PEER_PREFIX = 'okeyak-';
 const SEAT_ORDER = [2, 1, 3];
+function seatOrder() { return CFG.players === 2 ? [2] : SEAT_ORDER; }
 const lastSent = {};
 function loadPeer() {
   return new Promise((res, rej) => {
@@ -1090,7 +1109,7 @@ function hostConn(c) {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'hello') {
       if (ON.locked) { try { c.send({ type: 'locked' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
-      const seat = SEAT_ORDER.find(s => ON.roster[s].type === 'ai' && !ON.conns[s]);
+      const seat = seatOrder().find(s => ON.roster[s].type === 'ai' && !ON.conns[s]);
       if (seat == null) { try { c.send({ type: 'full' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
       c.seat = seat; ON.conns[seat] = c;
       ON.roster[seat] = { type: ON.started ? 'pending' : 'remote', name: cleanName(m.name, 'Oyuncu ' + seat), pic: cleanPic(m.pic) };
@@ -1128,14 +1147,14 @@ function seatToAI(p) {
 function sendRoster() {
   if (ON.role !== 'host') return;
   const ro = ON.roster.map(r => ({ type: r.type === 'host' ? 'remote' : r.type, name: r.name, pic: r.pic }));
-  for (const [seat, c] of Object.entries(ON.conns)) { try { c.send({ type: 'roster', roster: ro, seat: +seat, code: ON.code, started: ON.started }); } catch (e) {} }
+  for (const [seat, c] of Object.entries(ON.conns)) { try { c.send({ type: 'roster', roster: ro, seat: +seat, code: ON.code, started: ON.started, np: CFG.players }); } catch (e) {} }
 }
 function snapshotFor(v) {
   const rp = p => (p - v + 4) % 4;
   return {
     round: G.roundId, ind: G.ind, okey: G.okey, pile: G.pile.length, turn: rp(G.turn), phase: G.phase, over: G.over,
     counts: rot([0, 1, 2, 3].map(handCount), v), disc: rot(G.disc, v), mine: (G.hands[v] || []).slice(),
-    totals: rot(totals(), v), target: CFG.target, lastThrow: G.lastThrow
+    totals: rot(totals(), v), target: CFG.target, lastThrow: G.lastThrow, np: G.np
   };
 }
 function broadcastState(force) {
@@ -1156,7 +1175,7 @@ function hostAction(p, m) {
   if (m.type === 'draw') {
     if (G.phase !== 'draw') return bad();
     let t;
-    if (m.src === 'left') { const ld = G.disc[(p + 3) % 4]; if (!ld.length) return bad(); t = ld.pop(); }
+    if (m.src === 'left') { const ld = G.disc[prevSeat(p)]; if (!ld.length) return bad(); t = ld.pop(); }
     else { if (!G.pile.length) return bad(); t = G.pile.pop(); }
     h.push(t); G.phase = 'discard';
     setMsg(pname(p) + (m.src === 'left' ? ' yandan aldı.' : ' ortadan çekti.'));
@@ -1176,7 +1195,7 @@ function hostAction(p, m) {
 function hostBegin() {
   ON.started = true;
   if (totals().some(x => x)) addLog({ w: -1, kind: 'matchend', pts: 0 });
-  if (G) G.nextDealer = Math.floor(Math.random() * 4);
+  if (G) { const sl = seatsFor(CFG.players); G.nextDealer = sl[Math.floor(Math.random() * sl.length)]; }
   ON.lobby = false; closeModal(); newRound();
 }
 
@@ -1211,16 +1230,16 @@ async function clientJoin(code) {
 function csend(m) { try { ON.conn.send(m); } catch (e) { if (G) G.busy = false; } }
 function clientData(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.type === 'full') { leaveOnline(true); setErr('Oda dolu (4 kişi).'); openOnline(); return; }
+  if (m.type === 'full') { leaveOnline(true); setErr('Oda dolu, boş yer kalmadı.'); openOnline(); return; }
   if (m.type === 'locked') { leaveOnline(true); setErr('Oda kilitli, şu an kimse giremiyor.'); openOnline(); return; }
   if (m.type === 'kicked') { leaveOnline(true); openModal('<h2>Odadan çıkarıldın</h2><p>Ev sahibi seni odadan çıkardı. Tek kişilik oyuna dönüldü.</p><div class="acts"><button class="btn go" id="kOk">Tamam</button></div>'); $('kOk').onclick = closeModal; return; }
   if (m.type === 'roster') {
     if (!Array.isArray(m.roster) || m.roster.length !== 4) return;
     ON.roster = m.roster.map((r, i) => ({ type: ['remote', 'ai', 'pending'].includes(r && r.type) ? r.type : 'ai', name: cleanName(r && r.name, 'Oyuncu ' + (i + 1)), pic: cleanPic(r && r.pic) }));
-    ON.mySeat = Math.max(0, sanSeat(m.seat)); ON.started = !!m.started; if (G) render(); lobbyRefresh(); return; }
+    ON.mySeat = Math.max(0, sanSeat(m.seat)); ON.started = !!m.started; ON.np = m.np === 2 ? 2 : 4; if (G) render(); lobbyRefresh(); return; }
   if (m.type === 'state') { const st = m.st || {};
     applyState({ round: String(st.round), ind: sanTile(st.ind), okey: { c: sanTile(st.okey).c, n: sanTile(st.okey).n }, pile: Math.max(0, Math.min(106, Math.floor(sanNum(st.pile)))),
-      turn: Math.max(0, sanSeat(st.turn)), phase: st.phase === 'draw' ? 'draw' : 'discard', over: !!st.over,
+      np: st.np === 2 ? 2 : 4, turn: Math.max(0, sanSeat(st.turn)), phase: st.phase === 'draw' ? 'draw' : 'discard', over: !!st.over,
       counts: (Array.isArray(st.counts) ? st.counts : [0, 0, 0, 0]).slice(0, 4).map(n => Math.max(0, Math.min(15, Math.floor(sanNum(n))))),
       disc: (Array.isArray(st.disc) ? st.disc : [[], [], [], []]).slice(0, 4).map(sanArr), mine: sanArr(st.mine).slice(0, 15),
       totals: (Array.isArray(st.totals) ? st.totals : [0, 0, 0, 0]).slice(0, 4).map(x => sanNum(x)), target: sanNum(st.target), lastThrow: sanNum(st.lastThrow, -1) });
@@ -1237,7 +1256,7 @@ function clientData(m) {
 function applyState(st) {
   const fresh = !G || !G.online || G.roundId !== st.round;
   const prev = fresh ? null : G.rack, prevSel = fresh ? null : G.sel;
-  G = { online: true, roundId: st.round, ind: st.ind, okey: st.okey, pile: new Array(st.pile).fill(0), turn: st.turn, phase: st.phase, over: st.over,
+  G = { online: true, np: st.np, roundId: st.round, ind: st.ind, okey: st.okey, pile: new Array(st.pile).fill(0), turn: st.turn, phase: st.phase, over: st.over,
         disc: st.disc, hands: st.counts.map(n => new Array(n).fill(0)), rack: new Array(SLOTS).fill(null), sel: null, newId: null, lastThrow: st.lastThrow, busy: false };
   G.hands[0] = null;
   ON.totals = st.totals; ON.target = st.target;
@@ -1292,7 +1311,9 @@ function seatRows() {
     return '🤖 Bilgisayar';
   };
   const kick = (r, i) => (ON.role === 'host' && i > 0 && (r.type === 'remote' || r.type === 'pending') && ON.conns[i]) ? `<button class="btn sm" data-kick="${i}">Çıkar</button>` : '';
-  return ON.roster.map((r, i) => `<div class="seat">${avRaw(r.name, r.pic)}<span>${esc(r.name)}</span><span class="tag">${tagOf(r, i)}</span>${kick(r, i)}</div>`).join('');
+  const np = ON.role === 'client' ? (ON.np || 4) : CFG.players;
+  const act = i => np !== 2 || i === 0 || i === 2;
+  return ON.roster.map((r, i) => !act(i) ? '' : `<div class="seat">${avRaw(r.name, r.pic)}<span>${esc(r.name)}</span><span class="tag">${tagOf(r, i)}</span>${kick(r, i)}</div>`).join('');
 }
 function openOnline() {
   ON.lobby = true;
