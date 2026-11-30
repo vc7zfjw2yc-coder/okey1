@@ -47,7 +47,10 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { fileCb = null; false }
             }
         }
+        web.isFocusable = true
+        web.isFocusableInTouchMode = true
         setContentView(web)
+        web.requestFocus()
         hideBars()
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("file:///android_asset/index.html")
@@ -63,6 +66,17 @@ class MainActivity : Activity() {
         }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    // Kumandanın Geri tuşu: önce oyuna sor (seçimi bırak, pencereyi kapat), oyun istemezse çık
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        web.evaluateJavascript("(window.tvBack && window.tvBack()) ? 'y' : 'n'") { r ->
+            if (r == null || !r.contains("y")) {
+                @Suppress("DEPRECATION")
+                super.onBackPressed()
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

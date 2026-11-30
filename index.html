@@ -111,6 +111,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .joinrow input{flex:1;font-size:22px;letter-spacing:4px;text-transform:uppercase;padding:8px 10px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;font-family:inherit;text-align:center}
 .onst{font-size:13px;color:#7a6a4a;margin:6px 0}
 .onerr{color:#b3261e}
+.slot.kfocus{outline:3px solid #ffd27a;outline-offset:1px;background:rgba(255,210,122,.18)}
+.kfocus:not(.slot){outline:3px solid #fff !important;outline-offset:3px}
+body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,body.kb #box label:focus,body.kb #box summary:focus{outline:3px solid #d99a00;outline-offset:2px}
 .ptrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;font-size:14px}
 .ptrow input{width:72px;font-size:16px;padding:6px 8px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;text-align:right;font-family:inherit}
 .ptrow select{font-size:16px;padding:6px;border-radius:8px}
@@ -607,6 +610,7 @@ function render() {
   $('bThrow').disabled = !(myDiscard && G.sel != null);
   $('bFinish').disabled = !myDiscard;
   if (ON.role === 'host' && ON.started) broadcastState();
+  kbRender();
 }
 function fit() {
   const VW = window.innerWidth, VH = window.innerHeight;
@@ -707,8 +711,8 @@ $('bRuns').onclick = arrangeRuns;
 $('bPairs').onclick = arrangePairs;
 $('bThrow').onclick = () => { if (G && G.sel != null) humanThrow(G.sel); };
 $('bFinish').onclick = () => humanFinish(G ? G.sel : null);
-function openModal(html) { $('box').innerHTML = html; $('modal').classList.add('on'); }
-function closeModal() { $('modal').classList.remove('on'); }
+function openModal(html) { $('box').innerHTML = html; $('modal').classList.add('on'); if (KB.on) { kbRender(); setTimeout(() => { const els = modalFocusables(); const f = els.find(x => x.classList.contains('go')) || els[0]; if (f) f.focus(); }, 30); } }
+function closeModal() { $('modal').classList.remove('on'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); kbRender(); }
 $('bRules').onclick = () => openModal(`
 <h2>Okey nasıl oynanır?</h2>
 <ul>
@@ -721,6 +725,7 @@ $('bRules').onclick = () => openModal(`
 <li>Puan: normal bitiş 2, çift bitiş 4. Son taş olarak okeyi atarsan puan ikiye katlanır.</li>
 <li>Ortadaki taşlar biterse el berabere biter.</li>
 </ul>
+<p><b>Kumanda / klavye:</b> Ok tuşlarıyla ıstakada gez, taşın üstünde <b>OK</b> ile seç, başka bir yere gidip OK ile taşı. Istakanın üst sırasından yukarı çıkınca <b>Ortadan çek · Soldakini al · At · Bitir · Seri diz · Çift diz</b> sırası gelir. <b>Geri</b> tuşu seçimi bırakır.</p>
 <p><b>İpucu:</b> Taşları sürükleyerek ıstakada yerini değiştirebilirsin. "Seri diz" perleri, "Çift diz" çiftleri otomatik dizer.</p>
 <div class="credit">Design: Ali Kıyak</div>
 <div class="acts"><button class="btn go" onclick="closeModal()">Tamam</button></div>`);
@@ -807,6 +812,92 @@ function openLog(fromRound) {
   $('lClose').onclick = () => { closeModal(); if (logAfterRound && G && G.over) newRound(); };
 }
 $('bLog').onclick = () => openLog(false);
+/* ---------- Kumanda / klavye ---------- */
+const KB = { on: false, zone: 'rack', cur: 0, bi: 0, last: '' };
+const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['finish', 'bFinish', 'Bitir'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
+  ['online', 'bOnline'], ['log', 'bLog'], ['players', 'bPlayers'], ['menu', 'bMenu'], ['rules', 'bRules']];
+function modalOpen() { return $('modal').classList.contains('on'); }
+function kbAuto() {
+  if (!KB.on || !G) return;
+  const key = G.roundId + '|' + G.turn + '|' + G.phase + '|' + G.newId;
+  if (key === KB.last) return; KB.last = key;
+  if (G.over || G.turn !== 0) return;
+  if (G.phase === 'draw') { KB.zone = 'bar'; KB.bi = 0; }
+  else if (G.newId != null) { const i = G.rack.findIndex(t => t && t.id === G.newId); if (i >= 0) { KB.zone = 'rack'; KB.cur = i; } }
+}
+function kbRender() {
+  document.querySelectorAll('.kfocus').forEach(e => e.classList.remove('kfocus'));
+  if (!KB.on || !G || modalOpen()) return;
+  kbAuto();
+  if (KB.zone === 'rack') { const el = document.querySelector('.slot[data-slot="' + KB.cur + '"]'); if (el) el.classList.add('kfocus'); }
+  else { const el = $(BAR[KB.bi][1]); if (el) el.classList.add('kfocus'); }
+}
+function kbEnter() {
+  if (!G) return;
+  if (KB.zone === 'rack') {
+    const i = KB.cur;
+    if (G.sel == null) {
+      if (G.rack[i]) { G.sel = i; render(); if (G.turn === 0 && G.phase === 'discard') setMsg('Taş seçildi. Atmak için yukarı çıkıp "At"a, taşımak için başka bir yere gidip OK\'e bas.'); }
+    } else if (G.sel === i) { G.sel = null; render(); }
+    else { const a = G.rack[G.sel]; G.rack[G.sel] = G.rack[i]; G.rack[i] = a; G.sel = null; render(); }
+    return;
+  }
+  const id = BAR[KB.bi][0];
+  if (id === 'pile') { humanDraw('pile', null); return; }
+  if (id === 'left') { humanDraw('left', null); return; }
+  if (id === 'throw') { if (G.sel != null) { const s = G.sel; KB.zone = 'rack'; KB.cur = s; humanThrow(s); } else setMsg('Önce ıstakadan atacağın taşı seç (aşağı in, taşın üstünde OK).'); return; }
+  if (id === 'finish') { if (G.sel != null) humanFinish(G.sel); else setMsg('Önce ıstakadan bitireceğin taşı seç.'); return; }
+  const el = $(BAR[KB.bi][1]); if (el && !el.disabled) el.click();
+}
+function tvBack() {
+  if (modalOpen()) {
+    if (G && G.over && !ON.lobby) return true;
+    ON.lobby = false; closeModal(); return true;
+  }
+  if (G && G.sel != null) { G.sel = null; render(); return true; }
+  if (KB.on && KB.zone === 'bar') { KB.zone = 'rack'; kbRender(); return true; }
+  return false;
+}
+window.tvBack = tvBack;
+function modalFocusables() {
+  return [...$('box').querySelectorAll('button:not([disabled]), input:not([type=file]), select, label[for], summary')].filter(el => el.offsetParent !== null);
+}
+function modalKey(e) {
+  const k = e.key, ae = document.activeElement, tag = ae ? ae.tagName : '';
+  const els = modalFocusables(); if (!els.length) return;
+  let i = els.indexOf(ae);
+  if (tag === 'INPUT' && ae.type === 'text' && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
+  if (k === 'ArrowDown' || k === 'ArrowRight') { e.preventDefault(); els[(i + 1) % els.length].focus(); }
+  else if (k === 'ArrowUp' || k === 'ArrowLeft') { e.preventDefault(); els[(i - 1 + els.length) % els.length].focus(); }
+  else if (k === 'Enter') {
+    if (i < 0) { e.preventDefault(); (els.find(x => x.classList.contains('go')) || els[0]).focus(); }
+    else if (tag === 'LABEL' || tag === 'SUMMARY') { e.preventDefault(); ae.click(); }
+    else if (tag === 'INPUT' && ae.type === 'checkbox') { e.preventDefault(); ae.click(); }
+  } else if (k === 'Escape') { e.preventDefault(); tvBack(); }
+}
+document.addEventListener('keydown', e => {
+  const k = e.key;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'GoBack', 'BrowserBack'].includes(k)) return;
+  if (!KB.on) { KB.on = true; document.body.classList.add('kb'); }
+  if (modalOpen()) { if (k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); tvBack(); return; } modalKey(e); return; }
+  e.preventDefault();
+  if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { tvBack(); return; }
+  if (KB.zone === 'rack') {
+    if (k === 'ArrowLeft') KB.cur = Math.max(0, KB.cur - 1);
+    else if (k === 'ArrowRight') KB.cur = Math.min(SLOTS - 1, KB.cur + 1);
+    else if (k === 'ArrowUp') { if (KB.cur >= 15) KB.cur -= 15; else { KB.zone = 'bar'; if (KB.bi > 5) KB.bi = (G && G.turn === 0 && G.phase === 'discard') ? 2 : 0; } }
+    else if (k === 'ArrowDown') { if (KB.cur < 15) KB.cur += 15; }
+    else if (k === 'Enter') { kbEnter(); return; }
+  } else {
+    if (k === 'ArrowLeft') KB.bi = (KB.bi - 1 + BAR.length) % BAR.length;
+    else if (k === 'ArrowRight') KB.bi = (KB.bi + 1) % BAR.length;
+    else if (k === 'ArrowDown') KB.zone = 'rack';
+    else if (k === 'Enter') { kbEnter(); return; }
+  }
+  kbRender();
+});
+document.addEventListener('pointerdown', () => { if (KB.on) { KB.on = false; document.body.classList.remove('kb'); kbRender(); } }, true);
+
 /* ---------- Online (PeerJS, doğrudan bağlantı) ---------- */
 const PEER_PREFIX = 'okeyak-';
 const SEAT_ORDER = [2, 1, 3];
@@ -1078,7 +1169,7 @@ function resizeImage(file) {
 }
 function openPlayers() {
   const rows = [0, 1, 2, 3].map(i => `<div class="prow">
-    <label for="pf${i}" title="Resim seç">${avP(i)}</label>
+    <label for="pf${i}" tabindex="0" title="Resim seç">${avP(i)}</label>
     <input type="file" id="pf${i}" accept="image/*" style="display:none">
     <input type="text" id="pn${i}" maxlength="16" value="${esc(NAMES[i])}" placeholder="${esc(DEF_NAMES[i])}">
     <button class="btn sm" id="pr${i}">Resmi kaldır</button></div>`).join('');
