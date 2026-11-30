@@ -23,9 +23,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d3b2a;font-family:-a
 .bb{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.18);color:#f4efe2;border-radius:8px;padding:5px 10px;font-size:12px;font-family:inherit}
 #table{flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0;padding:0 10px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.opp{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 10px;border-radius:12px;background:rgba(0,0,0,.2);min-width:84px;font-size:12px;border:2px solid transparent;transition:border-color .2s}
+.opp{display:flex;flex-direction:row;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:12px;background:rgba(0,0,0,.2);min-width:84px;font-size:12px;border:2px solid transparent;transition:border-color .2s}
 .opp.turn{border-color:#ffc861;box-shadow:0 0 14px rgba(255,200,97,.45)}
-.opp .nm{font-weight:700}
+.opp .nm{font-weight:700;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oi{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .opp .ct{opacity:.75;font-size:11px}
 .backs{display:flex;padding-left:3px}
 .backs i{width:7px;height:11px;background:#e9dcc0;border-radius:2px;margin-left:-3px;box-shadow:0 0 0 1px #9c8a63}
@@ -45,7 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d3b2a;font-family:-a
 .btn:disabled{opacity:.4}
 .btn.go{background:#ffc861}
 .btn.over{outline:3px solid #fff}
-#rack{flex:0 0 auto;margin:2px auto 6px;padding:6px 5px 8px;border-radius:12px;background:linear-gradient(#8f5a2c,#6a3d1a);box-shadow:inset 0 2px 0 rgba(255,255,255,.15),0 6px 14px rgba(0,0,0,.45);display:grid;grid-template-columns:repeat(15,calc(var(--tw) + 3px));row-gap:6px;justify-content:center}
+#rack{flex:0 0 auto;margin:calc(var(--th)*.27) auto 6px;padding:6px 5px 8px;border-radius:12px;background:linear-gradient(#8f5a2c,#6a3d1a);box-shadow:inset 0 2px 0 rgba(255,255,255,.15),0 6px 14px rgba(0,0,0,.45);display:grid;grid-template-columns:repeat(15,calc(var(--tw) + 3px));row-gap:6px;justify-content:center}
 .slot{height:var(--th);display:flex;align-items:flex-end;justify-content:center;border-radius:6px}
 .slot.over{background:rgba(255,255,255,.18)}
 .tile{width:var(--tw);height:var(--th);border-radius:calc(var(--tw)*.14);background:linear-gradient(#fffaf0,#efe4c8);box-shadow:0 2px 0 #b9a77c,0 3px 5px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;padding-top:calc(var(--th)*.1);font-weight:800;font-size:calc(var(--tw)*.58);line-height:1;position:relative;transition:transform .12s;flex:0 0 auto}
@@ -83,6 +84,22 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .prow input[type=text]{flex:1;font-size:16px;padding:8px 10px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;color:#2b2112;font-family:inherit}
 .prow .sm{font-size:12px;padding:6px 8px}
 .wav{display:flex;align-items:center;gap:10px}
+.lt{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.lt td,.lt th{padding:6px 4px;border-bottom:1px solid #d8c9a4;text-align:left;vertical-align:middle}
+.lt th{font-size:12px;color:#6b5a3a;font-weight:600}
+.lt td.n,.lt th.n{text-align:right;white-space:nowrap}
+.lt .av{width:30px;height:30px;font-size:14px;border-color:#b59e6c}
+.lt .pm{display:inline-flex;gap:4px}
+.lt .pm button{width:32px;height:30px;padding:0;font-size:16px}
+.lt .top td{background:#f1e2b8}
+.hist{max-height:none}
+.hist .r{display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #e3d6b4;font-size:13px}
+.hist .r .d{color:#7a6a4a;white-space:nowrap}
+.hist .r b.p{color:#1f7a3d;white-space:nowrap}
+.hist .r b.m{color:#b3261e;white-space:nowrap}
+.ptrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0;font-size:14px}
+.ptrow input{width:72px;font-size:16px;padding:6px 8px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;text-align:right;font-family:inherit}
+.ptrow select{font-size:16px;padding:6px;border-radius:8px}
 .wav .av{width:52px;height:52px;font-size:22px}
 </style>
 </head>
@@ -93,6 +110,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
     <div id="scores"></div>
     <div class="sp"></div>
     <button class="bb" id="bRules">Kurallar</button>
+    <button class="bb" id="bLog">Defter</button>
     <button class="bb" id="bPlayers">Oyuncular</button>
     <button class="bb" id="bMenu">Menü</button>
   </div>
@@ -137,7 +155,7 @@ const SLOTS = 30;
 const $ = id => document.getElementById(id);
 
 let CFG = { mark: true, speed: 750 };
-let scores = [0, 0, 0, 0];
+let LOG = [];
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('okey_cfg') || '{}')); } catch (e) {}
 try { const n = JSON.parse(localStorage.getItem('okey_names')); if (Array.isArray(n) && n.length === 4) n.forEach((v, i) => { if (typeof v === 'string' && v.trim()) NAMES[i] = v.trim().slice(0, 16); }); } catch (e) {}
 try { const pc = JSON.parse(localStorage.getItem('okey_pics')); if (Array.isArray(pc) && pc.length === 4) PICS = pc.map(v => (typeof v === 'string' && v.startsWith('data:image/')) ? v : null); } catch (e) {}
@@ -148,8 +166,18 @@ function avHTML(i, extraStyle) {
   if (PICS[i]) return '<div class="av" style="background-image:url(' + PICS[i] + ')' + (extraStyle || '') + '"></div>';
   return '<div class="av"' + (extraStyle ? ' style="' + extraStyle + '"' : '') + '>' + esc((NAMES[i] || '?').charAt(0).toUpperCase()) + '</div>';
 }
-try { const s = JSON.parse(localStorage.getItem('okey_scores')); if (Array.isArray(s) && s.length === 4) scores = s; } catch (e) {}
-function save() { try { localStorage.setItem('okey_scores', JSON.stringify(scores)); localStorage.setItem('okey_cfg', JSON.stringify(CFG)); } catch (e) {} }
+if (!CFG.pts || typeof CFG.pts !== 'object') CFG.pts = {};
+CFG.pts = Object.assign({ normal: 2, cift: 4, okeyX: 2 }, CFG.pts);
+try { const l = JSON.parse(localStorage.getItem('okey_log')); if (Array.isArray(l)) LOG = l.filter(x => x && typeof x.pts === 'number'); } catch (e) {}
+// Eski skorları deftere taşı (bir kereye mahsus)
+try {
+  const s = JSON.parse(localStorage.getItem('okey_scores'));
+  if (!localStorage.getItem('okey_log') && Array.isArray(s) && s.length === 4)
+    s.forEach((v, i) => { if (+v) LOG.push({ t: Date.now(), w: i, kind: 'manual', pts: +v, note: 'Önceki skor' }); });
+} catch (e) {}
+function totals() { const t = [0, 0, 0, 0]; for (const e of LOG) if (e.w >= 0 && e.w < 4) t[e.w] += e.pts; return t; }
+function addLog(e) { e.t = Date.now(); if (e.w >= 0) e.name = NAMES[e.w]; LOG.push(e); if (LOG.length > 2000) LOG.splice(0, LOG.length - 2000); save(); }
+function save() { try { localStorage.setItem('okey_log', JSON.stringify(LOG)); localStorage.setItem('okey_cfg', JSON.stringify(CFG)); } catch (e) {} }
 
 let G = null;
 let aiTimer = null;
@@ -402,8 +430,8 @@ function endRound(w, last, rest) {
   if (w >= 0) {
     const pairs = pairsCover(rest) === 14;
     const okeyAt = isWild(last);
-    let pts = pairs ? 4 : 2; if (okeyAt) pts *= 2;
-    scores[w] += pts; G.nextDealer = w;
+    let pts = pairs ? CFG.pts.cift : CFG.pts.normal; if (okeyAt) pts *= CFG.pts.okeyX;
+    addLog({ w, kind: pairs ? 'cift' : 'normal', okey: okeyAt, pts }); G.nextDealer = w;
     html += '<div class="wav">' + avHTML(w) + '<h2>' + (w === 0 ? '🎉 Kazandın!' : esc(NAMES[w]) + ' kazandı') + '</h2></div>';
     html += '<p>' + (pairs ? 'Çifte bitti' : 'Normal bitti') + (okeyAt ? ' · <b>okey atarak!</b>' : '') + ' — <b>+' + pts + ' puan</b></p>';
     let groups;
@@ -412,11 +440,14 @@ function endRound(w, last, rest) {
     html += '<p style="font-size:13px">Son atılan taş: </p><div class="meldrow"><div class="meld">' + tileHTML(last, true) + '</div></div>';
   } else {
     html += '<h2>El berabere</h2><p>Ortadaki taşlar bitti, kimse bitiremedi.</p>';
+    addLog({ w: -1, kind: 'draw', pts: 0 });
   }
-  html += '<p>Skor: ' + NAMES.map((n, i) => esc(n) + ' <b>' + scores[i] + '</b>').join(' · ') + '</p>';
-  html += '<div class="acts"><button class="btn go" id="mNext">Yeni el</button></div>';
+  const tt = totals();
+  html += '<p>Skor: ' + NAMES.map((n, i) => esc(n) + ' <b>' + tt[i] + '</b>').join(' · ') + '</p>';
+  html += '<div class="acts"><button class="btn" id="mLog">Kayıt defteri</button><button class="btn go" id="mNext">Yeni el</button></div>';
   save(); render(); openModal(html);
   $('mNext').onclick = () => { closeModal(); newRound(); };
+  $('mLog').onclick = () => openLog(true);
 }
 
 /* ---------- Dizme ---------- */
@@ -474,12 +505,13 @@ function setMsg(s) { $('msg').textContent = s; }
 function render() {
   if (!G) return;
   $('me').innerHTML = avHTML(0);
-  $('scores').innerHTML = NAMES.map((n, i) => esc(n) + ' <b>' + scores[i] + '</b>').join('');
+  const tt = totals();
+  $('scores').innerHTML = NAMES.map((n, i) => esc(n) + ' <b>' + tt[i] + '</b>').join('');
   for (const p of [1, 2, 3]) {
     const n = handCount(p);
     const o = $('o' + p);
     o.className = 'opp' + (G.turn === p && !G.over ? ' turn' : '');
-    o.innerHTML = avHTML(p) + '<div class="nm">' + esc(NAMES[p]) + '</div><div class="backs">' + '<i></i>'.repeat(Math.min(n, 15)) + '</div><div class="ct">' + n + ' taş</div>';
+    o.innerHTML = avHTML(p) + '<div class="oi"><div class="nm">' + esc(NAMES[p]) + '</div><div class="backs">' + '<i></i>'.repeat(Math.min(n, 15)) + '</div><div class="ct">' + n + ' taş</div></div>';
   }
   const labels = ['Taş at', esc(NAMES[1]) + ' attı', esc(NAMES[2]) + ' attı', esc(NAMES[3]) + ' attı'];
   for (let p = 0; p < 4; p++) {
@@ -508,7 +540,7 @@ function fit() {
   if (rot) { app.style.width = VH + 'px'; app.style.height = VW + 'px'; app.style.left = VW + 'px'; }
   else { app.style.width = ''; app.style.height = ''; app.style.left = ''; }
   const W = rot ? VH : VW, H = rot ? VW : VH;
-  let tw = Math.min((W - 30) / 15 - 3, (H - 130) / 6.1, 62);
+  let tw = Math.min((W - 30) / 15 - 3, (H - 132) / 6.45, 62);
   tw = Math.max(tw, 18);
   const th = tw * 1.38, sw = tw * 0.8, sh = sw * 1.38;
   const r = document.documentElement.style;
@@ -621,19 +653,73 @@ $('bMenu').onclick = () => {
 <label><input type="checkbox" id="cMark" ${CFG.mark ? 'checked' : ''}> Elimdeki okeyleri ★ ile işaretle</label>
 <label>Rakip hızı
 <select id="cSpeed"><option value="1200">Yavaş</option><option value="750">Normal</option><option value="350">Hızlı</option></select></label>
+<h2 style="font-size:16px;margin-top:14px">Puanlar</h2>
+<div class="ptrow">Normal bitiş <input type="number" inputmode="numeric" id="ptN" min="0" max="999" value="${CFG.pts.normal}"></div>
+<div class="ptrow">Çifte bitiş <input type="number" inputmode="numeric" id="ptC" min="0" max="999" value="${CFG.pts.cift}"></div>
+<div class="ptrow">Okey atarak bitirince <select id="ptX"><option value="1">aynı puan (×1)</option><option value="2">2 katı (×2)</option><option value="3">3 katı (×3)</option><option value="4">4 katı (×4)</option></select></div>
 <p style="font-size:13px">iPhone'da internetsiz oynamak için: Safari'de paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>
 <div class="credit">Okey · Design: Ali Kıyak</div>
 <div class="acts">
-<button class="btn" id="mReset">Skoru sıfırla</button>
 <button class="btn" id="mNew">Eli yeniden dağıt</button>
 <button class="btn go" id="mClose">Kapat</button></div>`);
   $('cSpeed').value = String(CFG.speed);
   $('cMark').onchange = e => { CFG.mark = e.target.checked; save(); render(); };
   $('cSpeed').onchange = e => { CFG.speed = +e.target.value; save(); };
-  $('mReset').onclick = () => { scores = [0, 0, 0, 0]; save(); render(); closeModal(); };
+  $('ptX').value = String(CFG.pts.okeyX);
+  const num = (el, def) => { const v = Math.round(+el.value); return isFinite(v) && v >= 0 ? Math.min(v, 999) : def; };
+  $('ptN').onchange = e => { CFG.pts.normal = num(e.target, 2); e.target.value = CFG.pts.normal; save(); };
+  $('ptC').onchange = e => { CFG.pts.cift = num(e.target, 4); e.target.value = CFG.pts.cift; save(); };
+  $('ptX').onchange = e => { CFG.pts.okeyX = +e.target.value || 1; save(); };
   $('mNew').onclick = () => { closeModal(); newRound(); };
-  $('mClose').onclick = closeModal;
+  $('mClose').onclick = () => { const a = $('ptN'), b = $('ptC'); if (a) CFG.pts.normal = num(a, 2); if (b) CFG.pts.cift = num(b, 4); save(); closeModal(); };
 };
+const MON = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+function fmtDate(t) { const d = new Date(t); const p = n => String(n).padStart(2, '0'); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function kindText(e) {
+  if (e.kind === 'draw') return 'El berabere';
+  if (e.kind === 'manual') return e.note || (e.pts >= 0 ? 'Elle eklendi' : 'Elle düşüldü');
+  return (e.kind === 'cift' ? 'Çifte bitti' : 'Normal bitti') + (e.okey ? ' · okey atarak' : '');
+}
+let logAfterRound = false;
+function openLog(fromRound) {
+  logAfterRound = !!fromRound;
+  const tt = totals();
+  const st = [0, 1, 2, 3].map(i => ({ i, pts: tt[i], wins: 0, cift: 0, okey: 0 }));
+  let hands = 0;
+  for (const e of LOG) {
+    if (e.kind === 'normal' || e.kind === 'cift' || e.kind === 'draw') hands++;
+    if (e.w < 0 || e.w > 3 || e.kind === 'manual') continue;
+    st[e.w].wins++; if (e.kind === 'cift') st[e.w].cift++; if (e.okey) st[e.w].okey++;
+  }
+  const order = st.slice().sort((a, b) => b.pts - a.pts || b.wins - a.wins);
+  const lead = order[0].pts > 0 ? order[0].i : -1;
+  const rows = order.map(r => `<tr class="${r.i === lead ? 'top' : ''}"><td>${avHTML(r.i)}</td><td>${r.i === lead ? '👑 ' : ''}${esc(NAMES[r.i])}</td>
+    <td class="n"><b>${r.pts}</b></td><td class="n">${r.wins}</td><td class="n">${r.cift}</td><td class="n">${r.okey}</td>
+    <td class="n"><span class="pm"><button class="btn" data-adj="${r.i}" data-d="-1">−</button><button class="btn" data-adj="${r.i}" data-d="1">+</button></span></td></tr>`).join('');
+  const hist = LOG.slice().reverse().slice(0, 300).map(e => {
+    const who = e.w >= 0 ? esc(NAMES[e.w]) : '—';
+    const p = e.kind === 'draw' ? '<b>0</b>' : `<b class="${e.pts >= 0 ? 'p' : 'm'}">${e.pts >= 0 ? '+' : ''}${e.pts}</b>`;
+    return `<div class="r"><span class="d">${fmtDate(e.t)}</span><span style="flex:1">${who} · ${esc(kindText(e))}</span>${p}</div>`;
+  }).join('') || '<p style="font-size:13px;color:#7a6a4a">Henüz el oynanmadı.</p>';
+  openModal(`<h2>Kayıt Defteri</h2>
+<p style="font-size:13px;margin-top:0">Toplam ${hands} el oynandı.</p>
+<table class="lt"><tr><th></th><th>Oyuncu</th><th class="n">Puan</th><th class="n">Kazandı</th><th class="n">Çift</th><th class="n">Okeyle</th><th class="n">Düzelt</th></tr>${rows}</table>
+<h2 style="font-size:16px;margin-top:14px">Eller</h2>
+<div class="hist">${hist}</div>
+<div class="acts"><button class="btn" id="lClear">Defteri sıfırla</button><button class="btn go" id="lClose">Kapat</button></div>
+<div class="credit">Design: Ali Kıyak</div>`);
+  document.querySelectorAll('[data-adj]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.adj, d = +b.dataset.d;
+    addLog({ w: i, kind: 'manual', pts: d }); render(); openLog(logAfterRound);
+  });
+  let armed = false;
+  $('lClear').onclick = () => {
+    if (!armed) { armed = true; $('lClear').textContent = 'Emin misin? Tekrar bas'; $('lClear').style.background = '#f2b8b5'; return; }
+    LOG = []; save(); render(); openLog(logAfterRound);
+  };
+  $('lClose').onclick = () => { closeModal(); if (logAfterRound && G && G.over) newRound(); };
+}
+$('bLog').onclick = () => openLog(false);
 function resizeImage(file) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file); const img = new Image();
