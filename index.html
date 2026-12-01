@@ -602,7 +602,7 @@ function endRound(w, last, rest) {
   if (ON.role === 'host') for (const [seat, c] of Object.entries(ON.conns)) {
     const v = +seat, rp = x => x < 0 ? -1 : (x - v + 4) % 4;
     if (!ON.roster[v] || ON.roster[v].type !== 'remote') continue;
-    try { c.send({ type: 'result', d: Object.assign({}, d, { w: rp(d.w), mw: rp(d.mw), final: d.final ? rot(d.final, v) : null, totals: rot(d.totals, v) }) }); } catch (e) {}
+    try { wsend(c, { type: 'result', d: Object.assign({}, d, { w: rp(d.w), mw: rp(d.mw), final: d.final ? rot(d.final, v) : null, totals: rot(d.totals, v) }) }); } catch (e) {}
   }
   showResult(d);
 }
@@ -1079,6 +1079,32 @@ function loadPeer() {
       () => add('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', res, rej));
   });
 }
+/* Büyük mesajları (resimli isim listesi, arka plan fotoğrafı) parçalara bölerek gönder.
+   iPhone'daki bağlantı tek seferde ~64 KB'tan büyük mesajı kabul etmiyor. */
+const CHUNK = 12000;
+function wsend(c, m) {
+  if (!c) return;
+  const s = JSON.stringify(m);
+  if (s.length <= CHUNK) { c.send(m); return; }
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const n = Math.ceil(s.length / CHUNK);
+  for (let i = 0; i < n; i++) c.send({ type: 'ck', id, i, n, d: s.slice(i * CHUNK, (i + 1) * CHUNK) });
+}
+function wrecv(c, raw, handle) {
+  if (!raw || typeof raw !== 'object') return;
+  if (raw.type !== 'ck') { handle(raw); return; }
+  const { id, i, n, d } = raw;
+  if (typeof id !== 'string' || typeof d !== 'string' || !(n > 0 && n <= 200) || !(i >= 0 && i < n)) return;
+  c.__ck = c.__ck || {};
+  for (const k of Object.keys(c.__ck)) if (Date.now() - c.__ck[k].t > 60000) delete c.__ck[k]; // yarım kalanları temizle
+  const b = c.__ck[id] || (c.__ck[id] = { t: Date.now(), n, parts: new Array(n), got: 0 });
+  if (b.n !== n || b.parts[i] != null) return;
+  b.parts[i] = d; b.got++;
+  if (b.got < n) return;
+  delete c.__ck[id];
+  let m; try { m = JSON.parse(b.parts.join('')); } catch (e) { return; }
+  if (m && typeof m === 'object' && m.type !== 'ck') handle(m);
+}
 function genCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
 function onlineSupported() { return typeof RTCPeerConnection !== 'undefined'; }
 function lobbyRefresh() { if (ON.lobby && $('modal').classList.contains('on')) openOnline(); }
@@ -1107,12 +1133,12 @@ async function hostStart() {
   tryOpen(0);
 }
 function hostConn(c) {
-  c.on('data', m => {
+  c.on('data', raw => wrecv(c, raw, m => {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'hello') {
-      if (ON.locked) { try { c.send({ type: 'locked' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
+      if (ON.locked) { try { wsend(c, { type: 'locked' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
       const seat = seatOrder().find(s => ON.roster[s].type === 'ai' && !ON.conns[s]);
-      if (seat == null) { try { c.send({ type: 'full' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
+      if (seat == null) { try { wsend(c, { type: 'full' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 600); return; }
       c.seat = seat; ON.conns[seat] = c;
       ON.roster[seat] = { type: ON.started ? 'pending' : 'remote', name: cleanName(m.name, 'Oyuncu ' + seat), pic: cleanPic(m.pic) };
       sendRoster(); sendBg(c); render(); lobbyRefresh();
@@ -1122,7 +1148,7 @@ function hostConn(c) {
     const p = c.seat; if (p == null) return;
     if (m.type === 'profile') { ON.roster[p].name = cleanName(m.name, ON.roster[p].name); ON.roster[p].pic = cleanPic(m.pic); sendRoster(); render(); lobbyRefresh(); return; }
     hostAction(p, m);
-  });
+  }));
   c.on('close', () => { if (c.seat != null && ON.conns[c.seat] === c) seatToAI(c.seat); });
   c.on('error', () => {});
 }
@@ -1130,7 +1156,7 @@ function cleanName(n, def) { n = (typeof n === 'string' ? n : '').trim().slice(0
 function cleanPic(p) { return (typeof p === 'string' && p.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : null; }
 function kickSeat(p) {
   const c = ON.conns[p]; if (!c) return;
-  try { c.send({ type: 'kicked' }); } catch (e) {}
+  try { wsend(c, { type: 'kicked' }); } catch (e) {}
   delete ON.conns[p];
   setTimeout(() => { try { c.close(); } catch (e) {} }, 400);
   ON.conns[p] = c; seatToAI(p);
@@ -1149,7 +1175,7 @@ function seatToAI(p) {
 function sendRoster() {
   if (ON.role !== 'host') return;
   const ro = ON.roster.map(r => ({ type: r.type === 'host' ? 'remote' : r.type, name: r.name, pic: r.pic }));
-  for (const [seat, c] of Object.entries(ON.conns)) { try { c.send({ type: 'roster', roster: ro, seat: +seat, code: ON.code, started: ON.started, np: CFG.players }); } catch (e) {} }
+  for (const [seat, c] of Object.entries(ON.conns)) { try { wsend(c, { type: 'roster', roster: ro, seat: +seat, code: ON.code, started: ON.started, np: CFG.players }); } catch (e) {} }
 }
 function snapshotFor(v) {
   const rp = p => (p - v + 4) % 4;
@@ -1166,12 +1192,12 @@ function broadcastState(force) {
     const st = snapshotFor(v); const js = JSON.stringify(st);
     if (!force && lastSent[v] === js) continue;
     lastSent[v] = js;
-    try { c.send({ type: 'state', st }); } catch (e) {}
+    try { wsend(c, { type: 'state', st }); } catch (e) {}
   }
 }
 function hostAction(p, m) {
   const c = ON.conns[p];
-  const bad = msg => { if (msg && c) try { c.send({ type: 'err', msg }); } catch (e) {} delete lastSent[p]; broadcastState(); };
+  const bad = msg => { if (msg && c) try { wsend(c, { type: 'err', msg }); } catch (e) {} delete lastSent[p]; broadcastState(); };
   if (!G || G.over || seatType(p) !== 'remote' || G.turn !== p) return bad('Sıra sende değil.');
   const h = G.hands[p];
   if (m.type === 'draw') {
@@ -1216,10 +1242,10 @@ async function clientJoin(code) {
     conn.on('open', () => {
       opened = true; clearTimeout(to);
       ON.role = 'client'; ON.peer = peer; ON.conn = conn; ON.code = code; ON.busy = false; ON.status = 'Bağlandı.';
-      conn.send({ type: 'hello', name: NAMES[0], pic: PICS[0], ver: 3 });
+      wsend(conn, { type: 'hello', name: NAMES[0], pic: PICS[0], ver: 4 });
       clearTimeout(aiTimer); lobbyRefresh();
     });
-    conn.on('data', m => { if (ON.role === 'client' && ON.conn === conn) clientData(m); });
+    conn.on('data', raw => wrecv(conn, raw, m => { if (ON.role === 'client' && ON.conn === conn) clientData(m); }));
     conn.on('close', () => { if (ON.role === 'client' && ON.conn === conn) clientLost(); });
     conn.on('error', () => {});
   });
@@ -1229,7 +1255,7 @@ async function clientJoin(code) {
     if (!opened) { try { peer.destroy(); } catch (x) {} setErr(e.type === 'peer-unavailable' ? 'Bu kodla açık bir oda bulunamadı.' : 'Bağlantı hatası (' + e.type + ').'); }
   });
 }
-function csend(m) { try { ON.conn.send(m); } catch (e) { if (G) G.busy = false; } }
+function csend(m) { try { wsend(ON.conn, m); } catch (e) { if (G) G.busy = false; } }
 function clientData(m) {
   if (!m || typeof m !== 'object') return;
   if (m.type === 'full') { leaveOnline(true); setErr('Oda dolu, boş yer kalmadı.'); openOnline(); return; }
@@ -1296,7 +1322,7 @@ function clientLost() {
 /* Ortak */
 function leaveOnline(silent) {
   const was = ON.role;
-  if (was === 'host') for (const c of Object.values(ON.conns)) { try { c.send({ type: 'bye' }); } catch (e) {} }
+  if (was === 'host') for (const c of Object.values(ON.conns)) { try { wsend(c, { type: 'bye' }); } catch (e) {} }
   const peer = ON.peer;
   Object.assign(ON, { role: null, peer: null, conns: {}, conn: null, roster: null, code: '', mySeat: 0, started: false, totals: null, target: null, status: '', busy: false, locked: false });
   for (const k of Object.keys(lastSent)) delete lastSent[k];
@@ -1432,11 +1458,11 @@ async function sendBg(target) {
   if (ON.role !== 'host') return;
   let pl = { type: 'bg', bg: CFG.bg };
   if (CFG.bg === 'resim' && BGIMG) {
-    try { let im = await shrinkDataUrl(BGIMG, 960, 0.6); if (im.length > 200000) im = await shrinkDataUrl(BGIMG, 640, 0.5); pl.img = im; }
+    try { let im = await shrinkDataUrl(BGIMG, 960, 0.6); if (im.length > 90000) im = await shrinkDataUrl(BGIMG, 640, 0.5); pl.img = im; }
     catch (e) { pl = { type: 'bg', bg: 'yesil' }; }
   }
   const list = target ? [target] : Object.values(ON.conns);
-  for (const c of list) { try { c.send(pl); } catch (e) {} }
+  for (const c of list) { try { wsend(c, pl); } catch (e) {} }
 }
 function bgChanged() { applyBg(); if (ON.role === 'host') sendBg(); }
 function resizeBg(file) {
