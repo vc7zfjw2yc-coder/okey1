@@ -58,6 +58,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d3b2a;font-family:-a
 .tile.sel{transform:translateY(-24%)}
 .tile.new{box-shadow:0 2px 0 #b9a77c,0 0 0 2px #ffc861,0 3px 8px rgba(0,0,0,.4)}
 .tile .star{position:absolute;top:1px;right:2px;font-size:calc(var(--tw)*.26);color:#c9302c}
+.tile.back{background:repeating-linear-gradient(45deg,#cdb98e 0 6px,#bfa877 6px 12px);box-shadow:inset 0 0 0 3px #efe4c8,0 2px 0 #9c8a63,0 3px 5px rgba(0,0,0,.35);color:#7a6440;justify-content:center;padding-top:0}
+.tile.back span{font-size:calc(var(--tw)*.42);opacity:.75}
 .tile.fake{color:#2b7a3d;font-size:calc(var(--tw)*.62)}
 .tile.s.fake{font-size:calc(var(--sw)*.62)}
 .ghost{position:fixed;z-index:50;pointer-events:none;transform:scale(1.12);opacity:.95;margin:0}
@@ -487,6 +489,7 @@ function seatType(p) {
 }
 function newRound() {
   if (ON.role === 'client') return;
+  REVEALED.clear();
   clearTimeout(aiTimer);
   if (ON.role === 'host' && ON.started) for (let p = 1; p < 4; p++) if (ON.roster[p].type === 'pending') ON.roster[p].type = 'remote';
   if (ON.role === 'host') sendRoster();
@@ -718,12 +721,14 @@ function arrangePairs() {
 }
 
 /* ---------- Görünüm ---------- */
-function tileHTML(t, small, extra) {
+const REVEALED = new Set(); // ters duran okeylerden açılanlar (bu el)
+function okeyHidden(t) { return !CFG.mark && G && isWild(t) && !REVEALED.has(t.id); }
+function tileHTML(t, small, extra, inRack) {
   t = sanTile(t);
   let cls = 'tile' + (small ? ' s' : '') + (extra ? ' ' + extra : '');
+  if (inRack && okeyHidden(t)) return '<div class="' + cls + ' back"><span>◈</span></div>';
   if (t.f) return '<div class="' + cls + ' fake">✤</div>';
-  const star = (!small && CFG.mark && isWild(t)) ? '<span class="star">★</span>' : '';
-  return '<div class="' + cls + '" style="color:' + COL[t.c] + '">' + t.n + '<div class="dot"></div>' + star + '</div>';
+  return '<div class="' + cls + '" style="color:' + COL[t.c] + '">' + t.n + '<div class="dot"></div></div>';
 }
 function setMsg(s) { $('msg').textContent = s; }
 function render() {
@@ -755,11 +760,11 @@ function render() {
   const pl = $('pile'); pl.textContent = G.pile.length;
   pl.classList.toggle('can', !G.over && G.turn === 0 && G.phase === 'draw' && G.pile.length > 0);
   $('gost').innerHTML = tileHTML(G.ind, true);
-  const tg = $('okTog'); tg.textContent = CFG.mark ? '👁 Okey: açık' : '👁 Okey: gizli'; tg.classList.toggle('on', !!CFG.mark);
+  const tg = $('okTog'); tg.textContent = CFG.mark ? '👁 Okey: açık' : '👁 Okey: kapalı'; tg.classList.toggle('on', !!CFG.mark);
   const rk = $('rack'); let h = '';
   for (let i = 0; i < SLOTS; i++) {
     const t = G.rack[i];
-    h += '<div class="slot" data-src="rack" data-slot="' + i + '">' + (t ? tileHTML(t, false, (G.sel === i ? 'sel' : '') + (t.id === G.newId ? ' new' : '') + (G.bad && G.bad.has(t.id) ? ' bad' : '')) : '') + '</div>';
+    h += '<div class="slot" data-src="rack" data-slot="' + i + '">' + (t ? tileHTML(t, false, (G.sel === i ? 'sel' : '') + (t.id === G.newId ? ' new' : '') + (G.bad && G.bad.has(t.id) ? ' bad' : ''), true) : '') + '</div>';
   }
   rk.innerHTML = h;
   const myDiscard = !G.over && G.turn === 0 && G.phase === 'discard';
@@ -834,7 +839,7 @@ document.addEventListener('pointermove', e => {
     if (drag.src === 'rack') t = G.rack[drag.slot];
     else if (drag.src === 'left') { const lp = G.disc[prevSeat(0)]; t = lp[lp.length - 1]; }
     const tmp = document.createElement('div');
-    tmp.innerHTML = t ? tileHTML(t, false) : '<div class="tile" style="background:repeating-linear-gradient(0deg,#efe4c8 0 5px,#cdbb94 5px 6px)"></div>';
+    tmp.innerHTML = t ? tileHTML(t, false, '', drag.src === 'rack') : '<div class="tile" style="background:repeating-linear-gradient(0deg,#efe4c8 0 5px,#cdbb94 5px 6px)"></div>';
     drag.ghost = tmp.firstChild; drag.ghost.classList.add('ghost'); document.body.appendChild(drag.ghost);
     if (drag.src === 'rack') { const te = drag.el.querySelector('.tile'); if (te) te.style.opacity = '.3'; }
   }
@@ -870,11 +875,21 @@ function tap(d) {
   if (d.src === 'left') { if (canStart(d)) humanDraw('left', null); return; }
   if (d.src === 'zone') { if (G.sel != null) humanThrow(G.sel); else if (G.turn === 0 && G.phase === 'discard') setMsg('Önce atacağın taşa dokun.'); return; }
   if (d.src === 'rack') {
-    const t = G.rack[d.slot];
+    const t = G.rack[d.slot], now = Date.now();
+    if (t && lastTap.slot === d.slot && now - lastTap.t < 380 && isWild(t)) { lastTap = { slot: -1, t: 0 }; flipOkey(t); return; }
+    lastTap = { slot: d.slot, t: now };
     if (t) { G.sel = (G.sel === d.slot) ? null : d.slot; }
     else if (G.sel != null) { G.rack[d.slot] = G.rack[G.sel]; G.rack[G.sel] = null; G.sel = null; }
     render();
   }
+}
+let lastTap = { slot: -1, t: 0 };
+function flipOkey(t) {
+  G.sel = null;
+  if (CFG.mark) { setMsg('Okeyler zaten açık. Kapatmak için göstergeye dokun.'); render(); return; }
+  if (REVEALED.has(t.id)) { REVEALED.delete(t.id); setMsg('Okey ters çevrildi.'); }
+  else { REVEALED.add(t.id); setMsg('Okey açıldı.'); }
+  render();
 }
 function drop(d, tgt) {
   if (!G || G.over) { render(); return; }
@@ -905,7 +920,7 @@ $('bRules').onclick = () => openModal(`
 <h2>Okey nasıl oynanır?</h2>
 <ul>
 <li>106 taş var: 4 renk (kırmızı, sarı, mavi, siyah), 1–13 arası, her taştan iki tane + 2 sahte okey (✤).</li>
-<li><b>Gösterge</b> taşının aynı renkte bir fazlası <b>okey</b>dir (13'ün okeyi 1'dir). Okey joker gibi her taşın yerine geçer. Elindeki okeylerin köşesinde ★ işareti görünür.</li>
+<li><b>Gösterge</b> taşının aynı renkte bir fazlası <b>okey</b>dir (13'ün okeyi 1'dir). Okey joker gibi her taşın yerine geçer. Eline gelen okey <b>ters</b> durur; iki kez dokunarak açabilir, göstergeye dokunarak hepsini açıp kapatabilirsin.</li>
 <li><b>Sahte okey</b> (✤), okey olan taşın yerine geçer.</li>
 <li>Sıran gelince ortadaki desteden çek ya da solundaki oyuncunun attığı taşı al. Sonra bir taşı sağ alttaki kutuya at.</li>
 <li><b>Per</b>: aynı renkte sıralı en az 3 taş (12-13-1 olur, 13-1-2 olmaz) ya da aynı sayıda farklı renklerden 3–4 taş.</li>
@@ -920,7 +935,7 @@ $('bRules').onclick = () => openModal(`
 <div class="acts"><button class="btn go" onclick="closeModal()">Tamam</button></div>`);
 $('bMenu').onclick = () => {
   openModal(`<h2>Menü</h2>
-<label><input type="checkbox" id="cMark" ${CFG.mark ? 'checked' : ''}> Elimdeki okeyleri ★ ile işaretle (göstergeye dokunarak da açıp kapatabilirsin)</label>
+<label><input type="checkbox" id="cMark" ${CFG.mark ? 'checked' : ''}> Elimdeki okeyleri açık göster (kapalıyken okey ters durur; iki kez dokunarak tek tek, göstergeye dokunarak hepsini açabilirsin)</label>
 <label>Oyuncu sayısı
 <select id="cPlayers" ${ON.role ? 'disabled' : ''}><option value="4">4 kişi</option><option value="2">2 kişi (karşılıklı)</option></select></label>
 <p style="font-size:12px;margin:0 0 6px;color:#7a6a4a">${ON.role ? 'Online odadayken değiştirilemez.' : 'Değiştirince yeni el başlar.'}</p>
@@ -1036,7 +1051,9 @@ function kbRender() {
 function kbEnter() {
   if (!G) return;
   if (KB.zone === 'rack') {
-    const i = KB.cur;
+    const i = KB.cur, now = Date.now(), tt = G.rack[i];
+    if (tt && lastTap.slot === i && now - lastTap.t < 450 && isWild(tt)) { lastTap = { slot: -1, t: 0 }; flipOkey(tt); return; }
+    lastTap = { slot: i, t: now };
     if (G.sel == null) {
       if (G.rack[i]) { G.sel = i; render(); if (G.turn === 0 && G.phase === 'discard') setMsg('Taş seçildi. Atmak için yukarı çıkıp "At"a, taşımak için başka bir yere gidip OK\'e bas.'); }
     } else if (G.sel === i) { G.sel = null; render(); }
@@ -1357,6 +1374,7 @@ function applyState(st) {
   G.hands[0] = null;
   ON.totals = st.totals; ON.target = st.target;
   if (fresh) {
+    REVEALED.clear();
     placeGroups(groupByColor(st.mine));
     if ($('modal').classList.contains('on')) { ON.lobby = false; closeModal(); }
   } else {
@@ -1602,8 +1620,8 @@ function openExit() {
 $('bExit').onclick = openExit;
 /* Göstergeye dokununca okey işaretini aç / kapat */
 function toggleOkeyMark() {
-  CFG.mark = !CFG.mark; save(); render();
-  setMsg(CFG.mark ? 'Okeyler ★ ile gösteriliyor.' : 'Okeyler gizlendi.');
+  CFG.mark = !CFG.mark; REVEALED.clear(); save(); render();
+  setMsg(CFG.mark ? 'Okeyler açıldı.' : 'Okeyler ters çevrildi. Tek tek açmak için okeye iki kez dokun.');
 }
 $('gwrap').addEventListener('click', toggleOkeyMark);
 /* ---------- Sohbet (sadece online) ---------- */
