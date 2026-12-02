@@ -9,8 +9,8 @@ android {
         applicationId = "com.alikiyak.okey"
         minSdk = 24
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.11"
+        versionCode = 19
+        versionName = "1.11.1"
     }
     flavorDimensions += "tip"
     productFlavors {
