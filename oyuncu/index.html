@@ -111,6 +111,25 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .joinrow input{flex:1;font-size:22px;letter-spacing:4px;text-transform:uppercase;padding:8px 10px;border:1px solid #b59e6c;border-radius:8px;background:#fffaf0;font-family:inherit;text-align:center}
 .onst{font-size:13px;color:#7a6a4a;margin:6px 0}
 .onerr{color:#b3261e}
+/* Sohbet */
+#chat{position:absolute;right:8px;top:46px;bottom:8px;width:min(330px,46%);background:rgba(22,17,10,.94);border:1px solid rgba(255,255,255,.12);border-radius:14px;display:none;flex-direction:column;z-index:40;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#chat.on{display:flex}
+#chat .ch{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 6px 14px;font-weight:700;font-size:14px}
+#chat .ch button{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;width:32px;height:30px;font-size:16px}
+#chat .cl{flex:1;overflow-y:auto;padding:4px 10px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#chat .cl .empty{opacity:.6;font-size:13px;text-align:center;margin-top:20px}
+.cm{margin:5px 0;max-width:86%;width:fit-content;padding:6px 10px;border-radius:12px;background:#f2e6c9;color:#2b2112;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.cm b{display:block;font-size:11px;color:#7a5a20;margin-bottom:1px}
+.cm.me{margin-left:auto;background:#ffd27a}
+.cm.sys{background:transparent;color:#d8cdb5;font-size:12px;text-align:center;margin:6px auto}
+#chat .cq{display:flex;gap:6px;overflow-x:auto;padding:4px 10px;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+#chat .cq button{flex:0 0 auto;border:0;border-radius:14px;padding:6px 10px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-family:inherit}
+#chat .ci{display:flex;gap:6px;padding:8px 10px 10px}
+#chat .ci input{flex:1;min-width:0;font-size:16px;border-radius:10px;border:0;padding:8px 10px;background:#fffaf0;color:#2b2112;font-family:inherit}
+#chat .ci button{border:0;border-radius:10px;padding:0 12px;background:#ffc861;color:#3a2a12;font-weight:700;font-family:inherit}
+#chat button:focus,#chat input:focus{outline:3px solid #ffd27a;outline-offset:1px}
+#bChat .bd{display:inline-block;background:#e5484d;color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:4px;line-height:16px}
+.toast{position:absolute;left:50%;top:50px;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:7px 14px;border-radius:16px;font-size:14px;z-index:45;max-width:70%;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
 .pwrap{display:flex;flex-direction:column;align-items:center;gap:3px}
 .pwrap .fh{font-size:10px;font-weight:700;color:#ffd27a;display:none;white-space:nowrap;margin-top:6px}
 #pile.fin{outline:3px dashed #ffd27a;outline-offset:3px}
@@ -158,6 +177,7 @@ body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,bod
     <div id="me"></div>
     <div id="scores" class="hid"></div>
     <div class="sp"></div>
+    <button class="bb main hid" id="bChat">💬</button>
     <button class="bb chip hid" id="bOnChip">● Online</button>
     <button class="bb main" id="bMain">☰ Menü</button>
     <button class="bb main hid" id="bExit" title="Oyunu kapat">⏻</button>
@@ -197,6 +217,12 @@ body.kb #box button:focus,body.kb #box input:focus,body.kb #box select:focus,bod
     </div>
   </div>
   <div id="rack"></div>
+  <div id="chat">
+    <div class="ch"><span>💬 Sohbet</span><button id="cClose" aria-label="Kapat">✕</button></div>
+    <div class="cl" id="cList"></div>
+    <div class="cq" id="cQuick"></div>
+    <div class="ci"><input type="text" id="cIn" maxlength="200" placeholder="Mesaj yaz…" autocomplete="off" enterkeyhint="send"><button id="cSend">Gönder</button></div>
+  </div>
   <div id="modal"><div id="box"></div></div>
 </div>
 
@@ -704,6 +730,8 @@ function render() {
   $('scores').innerHTML = [0, 1, 2, 3].map(i => esc(pname(i)) + ' <b>' + tt[i] + '</b>').join('') + (tgv > 0 ? '<span class="tg">/ ' + tgv + '</span>' : '');
   $('bOnline').classList.toggle('on', !!ON.role);
   $('bOnChip').classList.toggle('hid', !ON.role);
+  $('bChat').classList.toggle('hid', !ON.role);
+  if (!ON.role && $('chat').classList.contains('on')) closeChat();
   const me = $('me');
   me.className = (G.turn === 0 && !G.over) ? 'turn' : '';
   me.innerHTML = avHTML(0) + '<span class="mn">' + esc(pname(0)) + '</span><span class="sc">' + tt[0] + (tgv > 0 ? '<i> / ' + tgv + '</i>' : '') + '</span>';
@@ -983,7 +1011,7 @@ if (IS_PLAYER) { $('bLog').style.display = 'none'; document.title = 'Okey Oyuncu
 /* ---------- Kumanda / klavye ---------- */
 const KB = { on: false, zone: 'rack', cur: 0, bi: 0, last: '' };
 const BAR = [['pile', 'pile', 'Ortadan çek'], ['left', 'd3', 'Soldakini al'], ['throw', 'bThrow', 'At'], ['runs', 'bRuns', 'Seri diz'], ['pairs', 'bPairs', 'Çift diz'],
-  ['online', 'bOnChip'], ['main', 'bMain'], ['exit', 'bExit']];
+  ['chat', 'bChat'], ['online', 'bOnChip'], ['main', 'bMain'], ['exit', 'bExit']];
 function barOk(i) { const el = $(BAR[i][1]); return el && el.offsetParent !== null; }
 function modalOpen() { return $('modal').classList.contains('on'); }
 function kbAuto() {
@@ -1019,6 +1047,7 @@ function kbEnter() {
   const el = $(BAR[KB.bi][1]); if (el && !el.disabled) el.click();
 }
 function tvBack() {
+  if ($('chat').classList.contains('on')) { closeChat(); return true; }
   if (modalOpen()) {
     if (G && G.over && !ON.lobby) return true;
     ON.lobby = false; closeModal(); return true;
@@ -1028,6 +1057,20 @@ function tvBack() {
   return false;
 }
 window.tvBack = tvBack;
+function focusablesIn(root) {
+  return [...root.querySelectorAll('button:not([disabled]), input:not([type=file])')].filter(el => el.offsetParent !== null);
+}
+function chatKey(e) {
+  const k = e.key, ae = document.activeElement;
+  if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); closeChat(); return; }
+  if (ae && ae.id === 'cIn' && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
+  if (ae && ae.id === 'cIn' && k === 'Enter') { e.preventDefault(); chatSendInput(); return; }
+  const els = focusablesIn($('chat')); if (!els.length) return;
+  const i = els.indexOf(ae);
+  if (k === 'ArrowDown' || k === 'ArrowRight') { e.preventDefault(); els[(i + 1) % els.length].focus(); }
+  else if (k === 'ArrowUp' || k === 'ArrowLeft') { e.preventDefault(); els[(i - 1 + els.length) % els.length].focus(); }
+  else if (k === 'Enter' && i < 0) { e.preventDefault(); els[0].focus(); }
+}
 function modalFocusables() {
   return [...$('box').querySelectorAll('button:not([disabled]), input:not([type=file]), select, label[for], summary')].filter(el => el.offsetParent !== null);
 }
@@ -1046,8 +1089,15 @@ function modalKey(e) {
 }
 document.addEventListener('keydown', e => {
   const k = e.key;
+  if (e.target && e.target.id === 'cIn') {             // sohbet kutusuna yazarken
+    if (k === 'Enter') { e.preventDefault(); chatSendInput(); }
+    else if (k === 'Escape') { e.preventDefault(); closeChat(); }
+    else if ((k === 'ArrowUp' || k === 'ArrowDown') && KB.on) chatKey(e);
+    return;
+  }
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'GoBack', 'BrowserBack'].includes(k)) return;
   if (!KB.on) { KB.on = true; document.body.classList.add('kb'); }
+  if ($('chat').classList.contains('on') && !modalOpen()) { chatKey(e); return; }
   if (modalOpen()) { if (k === 'GoBack' || k === 'BrowserBack') { e.preventDefault(); tvBack(); return; } modalKey(e); return; }
   e.preventDefault();
   if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') { tvBack(); return; }
@@ -1147,6 +1197,7 @@ function hostConn(c) {
       return;
     }
     const p = c.seat; if (p == null) return;
+    if (m.type === 'chat') { hostChat(p, m.text); return; }
     if (m.type === 'profile') { ON.roster[p].name = cleanName(m.name, ON.roster[p].name); ON.roster[p].pic = cleanPic(m.pic); sendRoster(); render(); lobbyRefresh(); return; }
     hostAction(p, m);
   }));
@@ -1281,6 +1332,12 @@ function clientData(m) {
     ON.totals = m.d.totals; ON.target = m.d.target; if (G) { G.over = true; G.busy = false; render(); } showResult(m.d); return; }
   if (m.type === 'err') { if (G) G.busy = false; if (typeof m.msg === 'string') setMsg(m.msg.slice(0, 120)); return; }
   if (m.type === 'bye') { clientLost(); return; }
+  if (m.type === 'chat') {
+    const text = typeof m.text === 'string' ? m.text.slice(0, 200) : '';
+    if (!text.trim()) return;
+    addChat({ seat: sanSeat(m.seat), name: cleanName(m.name, 'Oyuncu'), text, t: Date.now() });
+    return;
+  }
   if (m.type === 'bg') {
     const ok = typeof m.bg === 'string' && (m.bg === 'resim' || BGS.some(x => x.id === m.bg));
     const img = (m.bg === 'resim' && typeof m.img === 'string' && m.img.length < 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(m.img)) ? m.img : null;
@@ -1328,6 +1385,7 @@ function leaveOnline(silent) {
   Object.assign(ON, { role: null, peer: null, conns: {}, conn: null, roster: null, code: '', mySeat: 0, started: false, totals: null, target: null, status: '', busy: false, locked: false });
   for (const k of Object.keys(lastSent)) delete lastSent[k];
   HOSTBG = null; applyBg();
+  CHAT.length = 0; chatUnread = 0; closeChat(); renderChatBadge();
   setTimeout(() => { try { peer && peer.destroy(); } catch (e) {} }, 300);
   if (was === 'client') { G = null; newRound(); }
   else if (was === 'host' && G) { render(); if (!G.over && G.turn !== 0) { clearTimeout(aiTimer); aiTimer = setTimeout(aiTurn, CFG.speed); } }
@@ -1538,6 +1596,67 @@ function openExit() {
   $('xNo').onclick = closeModal; $('xYes').onclick = () => { closeModal(); doExit(); };
 }
 $('bExit').onclick = openExit;
+/* ---------- Sohbet (sadece online) ---------- */
+const CHAT = []; let chatUnread = 0;
+const QUICK = ['👍', '😂', 'Hadi!', 'Bekle biraz', 'Güzel oyun!', 'Tebrikler 🎉', 'Şanslısın 😅', 'Okey nerede? 🤔', 'Tamam'];
+const chatRate = {};
+function mySeatHost() { return ON.role === 'client' ? ON.mySeat : 0; }
+function renderChatBadge() {
+  $('bChat').innerHTML = '💬' + (chatUnread ? '<span class="bd">' + Math.min(chatUnread, 99) + '</span>' : '');
+}
+function renderChat() {
+  const l = $('cList');
+  if (!CHAT.length) { l.innerHTML = '<div class="empty">Henüz mesaj yok. Hazır mesajlardan birine dokunabilir ya da yazabilirsin.</div>'; return; }
+  const me = mySeatHost();
+  l.innerHTML = CHAT.map(c => `<div class="cm${c.seat === me ? ' me' : ''}"><b>${esc(c.seat === me ? 'Sen' : c.name)}</b>${esc(c.text)}</div>`).join('');
+  l.scrollTop = l.scrollHeight;
+}
+let toastTimer = null;
+function showToast(t) {
+  let el = document.querySelector('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; $('app').appendChild(el); }
+  el.textContent = t; el.style.opacity = '1';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 3800);
+}
+function addChat(c) {
+  CHAT.push(c); if (CHAT.length > 120) CHAT.splice(0, CHAT.length - 120);
+  const open = $('chat').classList.contains('on');
+  if (open) renderChat();
+  if (c.seat !== mySeatHost()) {
+    if (!open) { chatUnread++; renderChatBadge(); showToast('💬 ' + c.name + ': ' + c.text); }
+  }
+}
+function hostChat(p, text) {
+  if (ON.role !== 'host') return;
+  text = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  if (!text) return;
+  const now = Date.now(), r = chatRate[p] = (chatRate[p] || []).filter(t => now - t < 5000);
+  if (r.length >= 5) return; // en fazla 5 mesaj / 5 saniye
+  r.push(now);
+  const name = p === 0 ? NAMES[0] : (ON.roster[p] ? ON.roster[p].name : 'Oyuncu');
+  const msg = { type: 'chat', seat: p, name, text };
+  for (const c of Object.values(ON.conns)) { try { wsend(c, msg); } catch (e) {} }
+  addChat({ seat: p, name, text, t: now });
+}
+function chatSend(text) {
+  text = (text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!text || !ON.role) return;
+  if (ON.role === 'host') hostChat(0, text);
+  else csend({ type: 'chat', text });
+}
+function chatSendInput() { const i = $('cIn'); chatSend(i.value); i.value = ''; }
+function openChat() {
+  if (!ON.role) return;
+  $('chat').classList.add('on'); chatUnread = 0; renderChatBadge(); renderChat();
+  if (KB.on) setTimeout(() => { const b = $('cQuick').querySelector('button'); if (b) b.focus(); }, 30);
+}
+function closeChat() { $('chat').classList.remove('on'); if (document.activeElement && $('chat').contains(document.activeElement)) document.activeElement.blur(); kbRender(); }
+$('cQuick').innerHTML = QUICK.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('');
+$('cQuick').querySelectorAll('button').forEach(b => b.onclick = () => chatSend(b.dataset.q));
+$('cSend').onclick = chatSendInput;
+$('cClose').onclick = closeChat;
+$('bChat').onclick = () => { $('chat').classList.contains('on') ? closeChat() : openChat(); };
+renderChatBadge();
 if (exitAvailable()) $('bExit').classList.remove('hid');
 $('bOnChip').onclick = () => { ON.err = ''; openOnline(); };
 applyBg();
